@@ -54,6 +54,13 @@ void UIManager::init(HardwareManager* hw_mgr, StateMachine* sm,
         initial_brightness = menu_controller_->get_normal_brightness();
     }
     hardware_manager->get_display()->set_brightness(initial_brightness);
+
+#if HW_DISPLAY_SUPPORTS_ORIENTATION
+    // Restore the saved orientation (Menu → Display)
+    if (menu_controller_) {
+        hardware_manager->get_display()->set_orientation(menu_controller_->get_saved_display_orientation());
+    }
+#endif
     
     // Register grind event callback
     grind_controller->set_ui_event_callback(GrindingUIController::dispatch_event);

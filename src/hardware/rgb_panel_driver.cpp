@@ -1,0 +1,377 @@
+#include "rgb_panel_driver.h"
+
+#if defined(HW_BOARD_GUITION_JC8048W550)
+
+#include "../config/logging.h"
+#include <esp_attr.h>
+#include <esp_cache.h>
+#include <esp_err.h>
+#include <esp_lcd_panel_ops.h>
+#include <algorithm>
+#include <cstring>
+
+namespace {
+constexpr size_t kFrameBufferBytes = static_cast<size_t>(HW_PANEL_WIDTH_PX) * HW_PANEL_HEIGHT_PX * sizeof(uint16_t);
+constexpr TickType_t kVsyncTimeoutTicks = pdMS_TO_TICKS(50);  // one frame is ~19 ms at 22 MHz
+constexpr size_t kDmaBurstBytes = 64;
+
+bool check(esp_err_t err, const char* what) {
+    if (err != ESP_OK) {
+        LOG_BLE("[DISPLAY] ERROR: %s failed: %s\n", what, esp_err_to_name(err));
+        return false;
+    }
+    return true;
+}
+
+esp_lcd_rgb_panel_config_t make_panel_config() {
+    esp_lcd_rgb_panel_config_t config = {};
+    config.clk_src = LCD_CLK_SRC_DEFAULT;
+
+    config.timings.pclk_hz = HW_RGB_PCLK_HZ;
+    config.timings.h_res = HW_PANEL_WIDTH_PX;
+    config.timings.v_res = HW_PANEL_HEIGHT_PX;
+    config.timings.hsync_pulse_width = HW_RGB_HSYNC_PULSE_WIDTH;
+    config.timings.hsync_back_porch = HW_RGB_HSYNC_BACK_PORCH;
+    config.timings.hsync_front_porch = HW_RGB_HSYNC_FRONT_PORCH;
+    config.timings.vsync_pulse_width = HW_RGB_VSYNC_PULSE_WIDTH;
+    config.timings.vsync_back_porch = HW_RGB_VSYNC_BACK_PORCH;
+    config.timings.vsync_front_porch = HW_RGB_VSYNC_FRONT_PORCH;
+    config.timings.flags.hsync_idle_low = (HW_RGB_HSYNC_POLARITY == 0) ? 1 : 0;
+    config.timings.flags.vsync_idle_low = (HW_RGB_VSYNC_POLARITY == 0) ? 1 : 0;
+    config.timings.flags.pclk_active_neg = HW_RGB_PCLK_ACTIVE_NEG;
+
+    config.data_width = 16;  // RGB565 over 16 parallel lines
+    config.bits_per_pixel = 16;
+    config.num_fbs = 2;
+    config.bounce_buffer_size_px = HW_RGB_BOUNCE_BUFFER_PX;
+    config.dma_burst_size = kDmaBurstBytes;
+
+    config.hsync_gpio_num = HW_RGB_PIN_HSYNC;
+    config.vsync_gpio_num = HW_RGB_PIN_VSYNC;
+    config.de_gpio_num = HW_RGB_PIN_DE;
+    config.pclk_gpio_num = HW_RGB_PIN_PCLK;
+    config.disp_gpio_num = -1;
+
+    // Data line order expected by the LCD peripheral: B0..B4, G0..G5, R0..R4.
+    const int data_pins[16] = {
+        HW_RGB_PIN_B0, HW_RGB_PIN_B1, HW_RGB_PIN_B2, HW_RGB_PIN_B3, HW_RGB_PIN_B4,
+        HW_RGB_PIN_G0, HW_RGB_PIN_G1, HW_RGB_PIN_G2, HW_RGB_PIN_G3, HW_RGB_PIN_G4, HW_RGB_PIN_G5,
+        HW_RGB_PIN_R0, HW_RGB_PIN_R1, HW_RGB_PIN_R2, HW_RGB_PIN_R3, HW_RGB_PIN_R4,
+    };
+    std::copy(std::begin(data_pins), std::end(data_pins), config.data_gpio_nums);
+
+    config.flags.fb_in_psram = 1;
+    return config;
+}
+
+// The LCD driver allocates its interrupt on the core that creates the panel,
+// and with a bounce buffer that interrupt copies the whole picture out of PSRAM
+// ~54 times a second. A one-shot task pinned to HW_RGB_ISR_CORE creates the panel
+// so the interrupt runs on the configured core (core 0 proved unsuitable: it also
+// serves the BT controller). Static, so a timed-out wait can never leave the task
+// with a dangling pointer.
+constexpr TickType_t kInitTaskTimeoutTicks = pdMS_TO_TICKS(5000);
+constexpr UBaseType_t kInitTaskPriority = 5;  // above all app tasks; runs before they exist
+
+struct PanelInitJob {
+    RgbPanelDriver* driver;
+    bool succeeded;
+    StaticSemaphore_t done_storage;
+    SemaphoreHandle_t done;
+};
+PanelInitJob panel_init_job = {};
+
+void panel_init_task(void* arg) {
+    auto* job = static_cast<PanelInitJob*>(arg);
+    job->succeeded = job->driver->create_panel();
+    LOG_BLE("[DISPLAY] Panel created on core %d (init task stack high-water: %u bytes free)\n",
+            xPortGetCoreID(), static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)));
+    xSemaphoreGive(job->done);
+    vTaskDelete(nullptr);
+}
+}  // namespace
+
+bool RgbPanelDriver::init() {
+    vsync_semaphore = xSemaphoreCreateBinaryStatic(&vsync_semaphore_storage);
+
+    panel_init_job.driver = this;
+    panel_init_job.succeeded = false;
+    panel_init_job.done = xSemaphoreCreateBinaryStatic(&panel_init_job.done_storage);
+
+    if (xTaskCreatePinnedToCore(panel_init_task, "rgb_panel_init", HW_RGB_INIT_TASK_STACK_BYTES,
+                                &panel_init_job, kInitTaskPriority, nullptr, HW_RGB_ISR_CORE) != pdPASS) {
+        LOG_BLE("[DISPLAY] ERROR: could not start panel init task on core %d\n", HW_RGB_ISR_CORE);
+        return false;
+    }
+    if (xSemaphoreTake(panel_init_job.done, kInitTaskTimeoutTicks) != pdTRUE) {
+        LOG_BLE("[DISPLAY] ERROR: panel init on core %d timed out\n", HW_RGB_ISR_CORE);
+        return false;
+    }
+    return panel_init_job.succeeded;
+}
+
+bool RgbPanelDriver::create_panel() {
+    const esp_lcd_rgb_panel_config_t config = make_panel_config();
+    if (!check(esp_lcd_new_rgb_panel(&config, &panel), "esp_lcd_new_rgb_panel")) {
+        return false;
+    }
+
+    esp_lcd_rgb_panel_event_callbacks_t callbacks = {};
+    callbacks.on_vsync = on_vsync;
+    if (kBounceMode) {
+        callbacks.on_frame_buf_complete = on_frame_buf_complete;  // every frame end; latches the presented buffer
+    }
+    if (!check(esp_lcd_rgb_panel_register_event_callbacks(panel, &callbacks, this), "register panel callbacks")) {
+        return false;
+    }
+
+    void* fb0 = nullptr;
+    void* fb1 = nullptr;
+    if (!check(esp_lcd_rgb_panel_get_frame_buffer(panel, 2, &fb0, &fb1), "get frame buffers")) {
+        return false;
+    }
+    frame_buffers[0] = static_cast<uint16_t*>(fb0);
+    frame_buffers[1] = static_cast<uint16_t*>(fb1);
+
+    for (uint16_t* fb : frame_buffers) {
+        memset(fb, 0, kFrameBufferBytes);  // black
+        if (!check(esp_cache_msync(fb, kFrameBufferBytes, ESP_CACHE_MSYNC_FLAG_DIR_C2M), "framebuffer cache sync")) {
+            return false;
+        }
+    }
+
+    if (!check(esp_lcd_panel_reset(panel), "esp_lcd_panel_reset") ||
+        !check(esp_lcd_panel_init(panel), "esp_lcd_panel_init")) {
+        return false;
+    }
+
+    ready = true;
+    return true;
+}
+
+// Runs in the LCD ISR. With CONFIG_LCD_RGB_ISR_IRAM_SAFE the driver requires it in
+// IRAM; it only touches the driver object (internal RAM) and an ISR-safe give.
+bool IRAM_ATTR RgbPanelDriver::on_vsync(esp_lcd_panel_handle_t, const esp_lcd_rgb_panel_event_data_t*, void* user_ctx) {
+    auto* self = static_cast<RgbPanelDriver*>(user_ctx);
+    self->vsync_count = self->vsync_count + 1;
+    BaseType_t higher_priority_woken = pdFALSE;
+    xSemaphoreGiveFromISR(self->vsync_semaphore, &higher_priority_woken);
+    return higher_priority_woken == pdTRUE;
+}
+
+// Runs in the LCD ISR right after the bounce ISR switched to the buffer for the
+// next frame (bounce mode only); same IRAM rules as on_vsync.
+bool IRAM_ATTR RgbPanelDriver::on_frame_buf_complete(esp_lcd_panel_handle_t, const esp_lcd_rgb_panel_event_data_t*,
+                                                     void* user_ctx) {
+    auto* self = static_cast<RgbPanelDriver*>(user_ctx);
+    self->frame_switch_count = self->frame_switch_count + 1;
+    BaseType_t higher_priority_woken = pdFALSE;
+    xSemaphoreGiveFromISR(self->vsync_semaphore, &higher_priority_woken);
+    return higher_priority_woken == pdTRUE;
+}
+
+bool RgbPanelDriver::back_buffer_still_shown() const {
+    if (kBounceMode) {
+        // One buffer switch after present() means the presented buffer is on screen.
+        return static_cast<uint32_t>(frame_switch_count - presented_at_switch) < 1;
+    }
+    return static_cast<uint32_t>(vsync_count - presented_at_vsync) < kVsyncsUntilBufferFree;
+}
+
+void RgbPanelDriver::wait_until_back_buffer_free() {
+    if (!pending_sync.valid) return;
+
+    while (back_buffer_still_shown()) {
+        if (xSemaphoreTake(vsync_semaphore, kVsyncTimeoutTicks) != pdTRUE) {
+            if (!vsync_timeout_logged) {
+                LOG_BLE("[DISPLAY] WARNING: no frame event within 50 ms, drawing without frame sync\n");
+                vsync_timeout_logged = true;
+            }
+            break;
+        }
+    }
+
+    // The back buffer is off screen now: bring it up to date with the last frame.
+    copy_area_from_front(pending_sync);
+    pending_sync.valid = false;
+}
+
+namespace {
+// Logical UI size and panel size, shortened for the mapping formulas below.
+constexpr int32_t kUiWidth = HW_DISPLAY_WIDTH_PX;      // 280
+constexpr int32_t kUiHeight = HW_DISPLAY_HEIGHT_PX;    // 456
+constexpr int32_t kPanelWidth = HW_PANEL_WIDTH_PX;     // 800
+constexpr int32_t kPanelHeight = HW_PANEL_HEIGHT_PX;   // 480
+// Top-left corner of the UI on the panel: landscape keeps it portrait-shaped,
+// portrait shows it turned as a kUiHeight x kUiWidth block.
+constexpr int32_t kLandscapeX = HW_DISPLAY_VIEWPORT_OFFSET_X_PX;  // 260
+constexpr int32_t kLandscapeY = HW_DISPLAY_VIEWPORT_OFFSET_Y_PX;  // 12
+constexpr int32_t kPortraitX = HW_DISPLAY_PORTRAIT_OFFSET_X_PX;   // 172
+constexpr int32_t kPortraitY = HW_DISPLAY_PORTRAIT_OFFSET_Y_PX;   // 100
+static_assert(kUiWidth <= kPanelHeight && kUiHeight <= kPanelWidth, "turned UI must fit the panel");
+static_assert(HW_RGB_BOUNCE_BUFFER_PX == 0 || (kPanelWidth * kPanelHeight) % HW_RGB_BOUNCE_BUFFER_PX == 0,
+              "the framebuffer must be a whole number of bounce buffers (esp_lcd requirement)");
+
+inline uint16_t convert_pixel(uint16_t pixel, bool big_endian) {
+    return big_endian ? __builtin_bswap16(pixel) : pixel;
+}
+}  // namespace
+
+void RgbPanelDriver::set_orientation(DisplayOrientation new_orientation) {
+    if (new_orientation == orientation) return;
+    orientation = new_orientation;
+    clear_pending = true;
+}
+
+void RgbPanelDriver::clear_back_buffer() {
+    memset(frame_buffers[back_index], 0, kFrameBufferBytes);
+    mark_dirty(0, 0, kPanelWidth, kPanelHeight);  // copy-back then blanks the other buffer too
+}
+
+// Mapping of a logical UI pixel (u, v) to the panel pixel (px, py):
+//   LANDSCAPE          px = LX + u                    py = LY + v
+//   LANDSCAPE_FLIPPED  px = W-1 - (LX + u)            py = H-1 - (LY + v)
+//   PORTRAIT           px = PX + (UI_H-1 - v)         py = PY + u
+//   PORTRAIT_FLIPPED   px = PX + v                    py = PY + (UI_W-1 - u)
+// Portrait turns each block: source column c becomes a panel row.
+void RgbPanelDriver::write_ui_area(int32_t ui_x, int32_t ui_y, int32_t width, int32_t height,
+                                   const uint16_t* pixels, bool big_endian) {
+    if (!ready) return;
+
+    wait_until_back_buffer_free();
+    if (clear_pending) {
+        clear_back_buffer();
+        clear_pending = false;
+    }
+
+    uint16_t* back = frame_buffers[back_index];
+
+    switch (orientation) {
+        case DisplayOrientation::LANDSCAPE: {
+            const int32_t x0 = kLandscapeX + ui_x;
+            const int32_t y0 = kLandscapeY + ui_y;
+            for (int32_t row = 0; row < height; ++row) {
+                uint16_t* dst = back + static_cast<size_t>(y0 + row) * kPanelWidth + x0;
+                const uint16_t* src = pixels + static_cast<size_t>(row) * width;
+                if (big_endian) {
+                    for (int32_t col = 0; col < width; ++col) dst[col] = __builtin_bswap16(src[col]);
+                } else {
+                    memcpy(dst, src, static_cast<size_t>(width) * sizeof(uint16_t));
+                }
+            }
+            mark_dirty(x0, y0, width, height);
+            break;
+        }
+        case DisplayOrientation::LANDSCAPE_FLIPPED: {
+            // Point-mirrored: mirrored rectangle, rows and pixels in reverse order.
+            const int32_t x0 = kPanelWidth - (kLandscapeX + ui_x) - width;
+            const int32_t y0 = kPanelHeight - (kLandscapeY + ui_y) - height;
+            for (int32_t row = 0; row < height; ++row) {
+                uint16_t* dst = back + static_cast<size_t>(y0 + (height - 1 - row)) * kPanelWidth + x0;
+                const uint16_t* src = pixels + static_cast<size_t>(row) * width;
+                for (int32_t col = 0; col < width; ++col) {
+                    dst[width - 1 - col] = convert_pixel(src[col], big_endian);
+                }
+            }
+            mark_dirty(x0, y0, width, height);
+            break;
+        }
+        case DisplayOrientation::PORTRAIT: {
+            // Panel row (PY + ui_x + c) holds source column c, bottom source row first.
+            const int32_t x0 = kPortraitX + (kUiHeight - ui_y - height);
+            const int32_t y0 = kPortraitY + ui_x;
+            for (int32_t col = 0; col < width; ++col) {
+                uint16_t* dst = back + static_cast<size_t>(y0 + col) * kPanelWidth + x0;
+                for (int32_t k = 0; k < height; ++k) {
+                    dst[k] = convert_pixel(pixels[static_cast<size_t>(height - 1 - k) * width + col], big_endian);
+                }
+            }
+            mark_dirty(x0, y0, height, width);
+            break;
+        }
+        case DisplayOrientation::PORTRAIT_FLIPPED: {
+            // Panel row (PY + UI_W-1 - (ui_x + c)) holds source column c, top source row first.
+            const int32_t x0 = kPortraitX + ui_y;
+            const int32_t y0 = kPortraitY + (kUiWidth - ui_x - width);
+            for (int32_t col = 0; col < width; ++col) {
+                uint16_t* dst = back + static_cast<size_t>(y0 + (width - 1 - col)) * kPanelWidth + x0;
+                for (int32_t k = 0; k < height; ++k) {
+                    dst[k] = convert_pixel(pixels[static_cast<size_t>(k) * width + col], big_endian);
+                }
+            }
+            mark_dirty(x0, y0, height, width);
+            break;
+        }
+    }
+}
+
+bool RgbPanelDriver::ui_point_from_panel(int32_t panel_x, int32_t panel_y, int32_t* ui_x, int32_t* ui_y) const {
+    int32_t u = 0;
+    int32_t v = 0;
+    switch (orientation) {
+        case DisplayOrientation::LANDSCAPE:
+            u = panel_x - kLandscapeX;
+            v = panel_y - kLandscapeY;
+            break;
+        case DisplayOrientation::LANDSCAPE_FLIPPED:
+            u = (kPanelWidth - 1 - panel_x) - kLandscapeX;
+            v = (kPanelHeight - 1 - panel_y) - kLandscapeY;
+            break;
+        case DisplayOrientation::PORTRAIT:
+            u = panel_y - kPortraitY;
+            v = kUiHeight - 1 - (panel_x - kPortraitX);
+            break;
+        case DisplayOrientation::PORTRAIT_FLIPPED:
+            u = kUiWidth - 1 - (panel_y - kPortraitY);
+            v = panel_x - kPortraitX;
+            break;
+    }
+    if (u < 0 || u >= kUiWidth || v < 0 || v >= kUiHeight) return false;
+    *ui_x = u;
+    *ui_y = v;
+    return true;
+}
+
+void RgbPanelDriver::present() {
+    if (!ready || !dirty.valid) return;
+
+    // Hand the back buffer to the driver: it scans it out from the next frame
+    // boundary (bounce mode: the bounce ISR picks it up; DMA mode: cache
+    // write-back plus DMA re-link).
+    if (!check(esp_lcd_panel_draw_bitmap(panel, 0, 0, HW_PANEL_WIDTH_PX, HW_PANEL_HEIGHT_PX,
+                                         frame_buffers[back_index]), "present frame")) {
+        return;
+    }
+
+    presented_at_vsync = vsync_count;
+    presented_at_switch = frame_switch_count;
+    pending_sync = dirty;
+    dirty.valid = false;
+    back_index ^= 1;
+}
+
+void RgbPanelDriver::mark_dirty(int32_t x, int32_t y, int32_t width, int32_t height) {
+    const int32_t x2 = x + width - 1;
+    const int32_t y2 = y + height - 1;
+    if (!dirty.valid) {
+        dirty = {x, y, x2, y2, true};
+        return;
+    }
+    dirty.x1 = std::min(dirty.x1, x);
+    dirty.y1 = std::min(dirty.y1, y);
+    dirty.x2 = std::max(dirty.x2, x2);
+    dirty.y2 = std::max(dirty.y2, y2);
+}
+
+void RgbPanelDriver::copy_area_from_front(const DirtyArea& area) {
+    const uint16_t* front = frame_buffers[back_index ^ 1];
+    uint16_t* back = frame_buffers[back_index];
+    const size_t row_bytes = static_cast<size_t>(area.x2 - area.x1 + 1) * sizeof(uint16_t);
+
+    for (int32_t y = area.y1; y <= area.y2; ++y) {
+        const size_t offset = static_cast<size_t>(y) * HW_PANEL_WIDTH_PX + area.x1;
+        memcpy(back + offset, front + offset, row_bytes);
+    }
+}
+
+#endif  // HW_BOARD_GUITION_JC8048W550

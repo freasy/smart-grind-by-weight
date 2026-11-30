@@ -46,6 +46,9 @@ void MenuScreen::create(BluetoothManager* bluetooth, GrindController* grind_ctrl
     grinder_purge_amount_label = nullptr;
     grind_freshness_hours_slider = nullptr;
     grind_freshness_hours_label = nullptr;
+#if HW_DISPLAY_SUPPORTS_ORIENTATION
+    display_orientation_radio_group = nullptr;
+#endif
     lv_obj_add_flag(screen, LV_OBJ_FLAG_HIDDEN);
 
     // Create menu UI immediately at boot for instant access
@@ -293,6 +296,13 @@ void MenuScreen::create_bluetooth_page(lv_obj_t* parent) {
     }
 }
 
+#if HW_DISPLAY_SUPPORTS_ORIENTATION
+// Callback for display orientation radio button selection
+static void display_orientation_callback(int selected_index, void* user_data) {
+    EventBridgeLVGL::handle_event(EventBridgeLVGL::EventType::DISPLAY_ORIENTATION_RADIO_BUTTON, nullptr);
+}
+#endif
+
 void MenuScreen::create_display_page(lv_obj_t* parent) {
     lv_obj_set_layout(parent, LV_LAYOUT_FLEX);
     lv_obj_set_flex_flow(parent, LV_FLEX_FLOW_COLUMN);
@@ -318,6 +328,24 @@ void MenuScreen::create_display_page(lv_obj_t* parent) {
         lv_obj_add_event_cb(brightness_screensaver_slider, EventBridgeLVGL::dispatch_event, LV_EVENT_RELEASED,
                            reinterpret_cast<void*>(static_cast<intptr_t>(ET::BRIGHTNESS_SCREENSAVER_SLIDER_RELEASED)));
     }
+
+#if HW_DISPLAY_SUPPORTS_ORIENTATION
+    create_separator(parent, "Orientation");
+    create_description_label(parent, "How the display is mounted: lying wide (landscape) or standing (portrait).");
+
+    // Order matches DisplayOrientation, so the selected index is the stored value.
+    const char* orientations[] = {"Landscape", "Portrait", "Landscape 180\u00B0", "Portrait 180\u00B0"};
+    display_orientation_radio_group = create_radio_button_group(
+        parent,
+        orientations,
+        kDisplayOrientationCount,
+        LV_FLEX_FLOW_COLUMN,
+        0,  // Landscape initially selected; show() syncs it with the display state
+        260, 64,  // Width, Height: one button per row
+        display_orientation_callback,
+        this
+    );
+#endif
 }
 
 
@@ -614,6 +642,9 @@ void MenuScreen::show() {
     visible = true;
     update_ble_status();
     update_brightness_sliders();
+#if HW_DISPLAY_SUPPORTS_ORIENTATION
+    update_display_orientation();
+#endif
     update_bluetooth_startup_toggle();
     update_logging_toggle();
     update_grind_mode_toggles();
@@ -871,6 +902,16 @@ void MenuScreen::update_brightness_sliders() {
     
     update_brightness_labels(normal_percent, screensaver_percent);
 }
+
+#if HW_DISPLAY_SUPPORTS_ORIENTATION
+void MenuScreen::update_display_orientation() {
+    if (!hardware_manager || !display_orientation_radio_group) return;
+
+    // The display holds the applied state (loaded from preferences at boot).
+    const DisplayOrientation orientation = hardware_manager->get_display()->get_orientation();
+    radio_button_group_set_selection(display_orientation_radio_group, static_cast<int>(orientation));
+}
+#endif
 
 void MenuScreen::update_brightness_labels(int normal_percent, int screensaver_percent) {
     if (brightness_normal_label && normal_percent >= 0) {

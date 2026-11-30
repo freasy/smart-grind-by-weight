@@ -1,5 +1,7 @@
 #pragma once
 #include <lvgl.h>
+#include "../../config/constants.h"
+#include "../../hardware/display_orientation.h"
 
 class UIManager;
 
@@ -40,6 +42,10 @@ public:
 
     float get_normal_brightness() const;
     float get_screensaver_brightness() const;
+#if HW_DISPLAY_SUPPORTS_ORIENTATION
+    void handle_display_orientation_radio_button();
+    DisplayOrientation get_saved_display_orientation() const;
+#endif
 
 private:
     UIManager* ui_manager_;

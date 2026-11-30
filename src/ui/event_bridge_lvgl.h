@@ -2,6 +2,7 @@
 #include <lvgl.h>
 #include <array>
 #include <functional>
+#include "../config/constants.h"
 
 // Forward declaration
 class UIManager;
@@ -44,6 +45,9 @@ public:
         BRIGHTNESS_NORMAL_SLIDER_RELEASED,
         BRIGHTNESS_SCREENSAVER_SLIDER,
         BRIGHTNESS_SCREENSAVER_SLIDER_RELEASED,
+#if HW_DISPLAY_SUPPORTS_ORIENTATION
+        DISPLAY_ORIENTATION_RADIO_BUTTON,
+#endif
         CAL_OK,
         CAL_CANCEL,
         CAL_PLUS,

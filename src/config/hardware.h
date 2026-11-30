@@ -69,6 +69,11 @@
 #define HW_DISPLAY_MINIMAL_BRIGHTNESS_PERCENT 15                               // Minimum brightness percentage (to avoid too dim to see)
 #endif // !HW_BOARD_GUITION_JC8048W550
 
+// Display capabilities (a board header may enable them)
+#ifndef HW_DISPLAY_SUPPORTS_ORIENTATION
+#define HW_DISPLAY_SUPPORTS_ORIENTATION 0                                      // 1 = mounting orientation selectable at runtime (Menu → Display)
+#endif
+
 //------------------------------------------------------------------------------
 // SERIAL COMMUNICATION
 //------------------------------------------------------------------------------

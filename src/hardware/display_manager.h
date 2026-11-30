@@ -2,7 +2,11 @@
 #include <Arduino_GFX_Library.h>
 #include <lvgl.h>
 #include "touch_driver.h"
+#include "display_orientation.h"
 #include "../config/constants.h"
+#if defined(HW_BOARD_GUITION_JC8048W550)
+#include "rgb_panel_driver.h"
+#endif
 
 // One DisplayManager per build. The Waveshare AMOLED backend lives in
 // display_manager.cpp, the Guition JC8048W550 RGB backend in
@@ -11,7 +15,7 @@
 class DisplayManager {
 private:
 #if defined(HW_BOARD_GUITION_JC8048W550)
-    Arduino_ESP32RGBPanel* rgb_panel;
+    RgbPanelDriver rgb_panel;  // double-buffered panel; gfx_device stays unused
     bool backlight_ready;
 #else
     Arduino_DataBus* bus;
@@ -42,6 +46,11 @@ public:
     uint32_t get_height() const { return screen_height; }
     bool is_initialized() const { return initialized; }
     TouchDriver* get_touch_driver() { return &touch_driver; }
+#if HW_DISPLAY_SUPPORTS_ORIENTATION
+    // Turns drawing and touch for the panel's mounting; redraws at once.
+    void set_orientation(DisplayOrientation orientation);
+    DisplayOrientation get_orientation() const;
+#endif
 
 private:
     static void display_flush_cb(lv_display_t* disp, const lv_area_t* area, uint8_t* px_map);

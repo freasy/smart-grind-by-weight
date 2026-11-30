@@ -23,6 +23,10 @@
 #define HW_DISPLAY_VIEWPORT_OFFSET_X_PX ((HW_PANEL_WIDTH_PX - HW_DISPLAY_WIDTH_PX) / 2)   // 260 px left/right bars
 #define HW_DISPLAY_VIEWPORT_OFFSET_Y_PX ((HW_PANEL_HEIGHT_PX - HW_DISPLAY_HEIGHT_PX) / 2) // 12 px top/bottom bars
 #define HW_DISPLAY_MINIMAL_BRIGHTNESS_PERCENT 15                               // Minimum brightness percentage (to avoid too dim to see)
+#define HW_DISPLAY_SUPPORTS_ORIENTATION 1                                      // Landscape/portrait (+180°) selectable in Menu → Display
+// Portrait mounting: the UI is turned 90° and shown as a 456x280 block
+#define HW_DISPLAY_PORTRAIT_OFFSET_X_PX ((HW_PANEL_WIDTH_PX - HW_DISPLAY_HEIGHT_PX) / 2)  // 172 px left/right bars
+#define HW_DISPLAY_PORTRAIT_OFFSET_Y_PX ((HW_PANEL_HEIGHT_PX - HW_DISPLAY_WIDTH_PX) / 2)  // 100 px top/bottom bars
 
 //------------------------------------------------------------------------------
 // RGB PARALLEL PANEL (ST7262)
@@ -51,7 +55,7 @@
 #define HW_RGB_PIN_B3 9
 #define HW_RGB_PIN_B4 1
 
-#define HW_RGB_PCLK_HZ 16000000                                                // Pixel clock frequency
+#define HW_RGB_PCLK_HZ 22000000                                                // Pixel clock: ~53.7 Hz refresh (16 MHz flickered, 24 MHz underran on full redraws)
 #define HW_RGB_PCLK_ACTIVE_NEG 1                                               // Sample data on the falling clock edge
 #define HW_RGB_HSYNC_POLARITY 0
 #define HW_RGB_HSYNC_FRONT_PORCH 8
@@ -61,7 +65,18 @@
 #define HW_RGB_VSYNC_FRONT_PORCH 8
 #define HW_RGB_VSYNC_PULSE_WIDTH 4
 #define HW_RGB_VSYNC_BACK_PORCH 8
-#define HW_RGB_BOUNCE_BUFFER_PX 0                                              // Internal-RAM bounce buffer (0 = DMA straight from PSRAM, saves internal RAM)
+#define HW_RGB_BOUNCE_BUFFER_PX (HW_PANEL_WIDTH_PX * 10)                       // Internal-RAM bounce buffer (2 x 16 KB): CPU feeds the panel, no PSRAM-DMA tearing
+#define HW_RGB_ISR_CORE 1                                                      // Core running the panel ISR + bounce copies (core 0 is shared with the BT controller ISRs: picture jumped)
+#define HW_RGB_INIT_TASK_STACK_BYTES 4096                                      // Stack of the one-shot task that creates the panel on HW_RGB_ISR_CORE
+
+//------------------------------------------------------------------------------
+// MEMORY
+//------------------------------------------------------------------------------
+// LVGL allocates its objects with plain malloc; by default allocations below
+// 4 KB fill internal RAM first, which starves FreeRTOS objects and the panel's
+// bounce buffer. From display init on, malloc() requests of this size or more
+// prefer PSRAM. Explicit-caps allocations (task stacks, NimBLE, DMA) are unaffected.
+#define HW_MALLOC_INTERNAL_BELOW_BYTES 32
 
 //------------------------------------------------------------------------------
 // BACKLIGHT (LEDC PWM)

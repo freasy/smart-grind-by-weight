@@ -248,25 +248,33 @@ No UI, controller, system, task or #2 files change.
 Exact gamma curve and PWM frequency, exact bounce-buffer size if needed, log wording,
 GT911 register-read chunking.
 
-## Outcome on the device (2026-11-30, build #21)
+## Outcome on the device (2026-11-30, build #50)
 
-Values tuned on the device, now in `boards/guition_jc8048w550.h` / `display_manager_rgb.cpp`:
-- Backlight: 200 Hz, gamma 1.0 (1 kHz / gamma 2.0 was too dark at the low end).
-- No bounce buffer: the panel DMA reads the PSRAM framebuffer directly. A 10-line
-  bounce buffer made the 8 KB UI task stack fail to allocate; a 4-line one left internal
-  RAM so empty that `fopen()` aborted (newlib could not allocate its FreeRTOS mutex) at
-  the end of a grind. LVGL fills internal RAM before spilling to PSRAM, so internal RAM
-  is the scarce resource on this firmware (shared pattern, Waveshare included).
-- Byte order: LVGL 9.6 still applies the legacy `LV_COLOR_16_SWAP 1` from the shared
-  `lv_conf.h` and hands big-endian RGB565 to the flush, so the Guition flush uses
-  `draw16bitBeRGBBitmap` like the Waveshare.
-- Even-width rounder: LVGL's swap covers w*h contiguous pixels and ignores row padding
-  (`LV_DRAW_BUF_STRIDE_ALIGN 4`), so odd-width areas had wrong pixels. Rounding areas
-  to even widths keeps rows packed while redrawing less than full 280-px rows.
-- GT911 answers at 0x5D (product id "911").
+The display path changed during device testing; the final state supersedes the
+"Display" design above (Arduino_GFX is no longer used on this board):
+- `RgbPanelDriver` (raw `esp_lcd`): two PSRAM framebuffers, 10-line internal-RAM
+  bounce buffer, frame-paced buffer switch (one bounce frame-end event with bounce buffer, 2 VSYNCs without,
+  because the DMA-relink switch may resend the old buffer).
+- LVGL partial render, 40-row draw buffer in internal RAM, even-width rounder (LVGL's
+  legacy `LV_COLOR_16_SWAP` pass ignores row padding), byte swap on copy.
+- `heap_caps_malloc_extmem_enable(32)` at display init: LVGL objects in PSRAM, so
+  FreeRTOS/newlib internal allocations no longer fail (the end-of-grind `fopen()` abort).
+- Framework built with `custom_sdkconfig` (octal PSRAM, `LCD_RGB_ISR_IRAM_SAFE`,
+  GDMA IRAM, XIP from PSRAM, 64 KB data cache) in a separate PlatformIO core,
+  enforced by `guition_core_dir_guard.py`; selective Arduino libraries and removed
+  cloud components keep the hybrid compile working.
+- Pixel clock 22 MHz (~53.7 Hz): 16 MHz flickered, 24 MHz underran.
+- Backlight 200 Hz linear; GT911 at 0x5D.
+- Orientation (added on request): Menu → Display → Landscape / Portrait / Landscape 180° /
+  Portrait 180°, applied live in `RgbPanelDriver` (placement, 90° turn, touch inverse),
+  saved as `display/orientation`; capability flag `HW_DISPLAY_SUPPORTS_ORIENTATION`.
+  Filling the whole panel in portrait is follow-up ticket #3 (native-resolution UI).
 
-User checks passed: centering and colours, touch on all screens with the side bars
-ignored, brightness range and dimming, three simulated grinds without crash or bobbing.
-Known limit: tearing during fast redraws (single framebuffer, approach A).
-Black frames seen early on were serial-port resets (CH340 auto-reset), not the display.
-Waveshare release env: ELF section sizes byte-identical to the pre-change baseline.
+What did not work, kept for the next person: single framebuffer with DMA from PSRAM
+(tearing/bobbing), double buffer without bounce buffer (tearing from PSRAM DMA),
+panel ISR on core 0 (picture jumped; core 0 also serves the BT controller), full-width
+rounder plus PSRAM draw buffer (bandwidth underruns).
+
+User checks passed on build #50: centering and colours, touch, brightness, grinds
+without tearing, lines, shift, lag or crash; flicker gone/acceptable.
+Waveshare release env: ELF sections byte-identical to the pre-change baseline.

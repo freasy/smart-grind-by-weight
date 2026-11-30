@@ -53,6 +53,9 @@ private:
     lv_obj_t* brightness_screensaver_slider;
     lv_obj_t* brightness_normal_label;
     lv_obj_t* brightness_screensaver_label;
+#if HW_DISPLAY_SUPPORTS_ORIENTATION
+    lv_obj_t* display_orientation_radio_group;
+#endif
     lv_obj_t* purge_button;
     lv_obj_t* reset_button;
     
@@ -107,6 +110,9 @@ public:
     void refresh_statistics(bool show_overlay = true);
     void update_brightness_labels(int normal_percent = -1, int screensaver_percent = -1); // Use negative value to leave unchanged
     void update_brightness_sliders();
+#if HW_DISPLAY_SUPPORTS_ORIENTATION
+    void update_display_orientation();
+#endif
     void update_bluetooth_startup_toggle();
     void update_logging_toggle();
     void update_grind_mode_toggles();
@@ -132,6 +138,9 @@ public:
     lv_obj_t* get_diag_reset_button() const { return diag_reset_button; }
     lv_obj_t* get_brightness_normal_slider() const { return brightness_normal_slider; }
     lv_obj_t* get_brightness_screensaver_slider() const { return brightness_screensaver_slider; }
+#if HW_DISPLAY_SUPPORTS_ORIENTATION
+    lv_obj_t* get_display_orientation_radio_group() const { return display_orientation_radio_group; }
+#endif
     lv_obj_t* get_grind_mode_radio_group() const { return grind_mode_radio_group; }
     lv_obj_t* get_grind_mode_swipe_toggle() const { return grind_mode_swipe_toggle; }
     lv_obj_t* get_auto_start_toggle() const { return auto_start_toggle; }

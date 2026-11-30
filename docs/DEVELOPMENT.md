@@ -80,28 +80,52 @@ The firmware also runs on the **Guition JC8048W550** (ESP32-S3 N16R8, 5" 800x480
 | `guition-jc8048w550-mock` | Test bench: simulated load cell and motor (green background). **Use this one.** |
 | `guition-jc8048w550` | Real-hardware build with the provisional pin map below. Builds and is safe to flash on the bare board, but nothing is wired yet. |
 
-Board selection is compile-time: the Guition envs set `-DHW_BOARD_GUITION_JC8048W550`, which makes `src/config/hardware.h` pull in `src/config/boards/guition_jc8048w550.h` and compiles `display_manager_rgb.cpp` / `touch_driver_gt911.cpp` instead of the Waveshare drivers. The Waveshare envs are unchanged.
+Board selection is compile-time: the Guition envs set `-DHW_BOARD_GUITION_JC8048W550`, which makes `src/config/hardware.h` pull in `src/config/boards/guition_jc8048w550.h` and compiles `display_manager_rgb.cpp` + `rgb_panel_driver.cpp` / `touch_driver_gt911.cpp` instead of the Waveshare drivers. The Waveshare envs are unchanged.
 
 ### What You See
 
 The UI keeps its 280x456 portrait layout and is drawn **centered** on the landscape panel, with black bars (260 px left/right, 12 px top/bottom). Touches on the bars are ignored. A native 800x480 layout is a possible follow-up.
 
-### Flashing (USB-serial)
+**Orientation:** Menu → Display → Orientation sets how the panel is mounted: *Landscape*, *Portrait* (panel standing, UI turned 90° and shown as a 456x280 block), *Landscape 180°* or *Portrait 180°*. It applies immediately (drawing and touch are turned in `RgbPanelDriver`) and is saved in the `display` preferences namespace (`orientation`, 0-3). The option only exists on boards that set `HW_DISPLAY_SUPPORTS_ORIENTATION`; the Waveshare build does not compile it.
 
-The board has a CH340 USB-serial bridge (not native USB like the Waveshare). Logs go to the same port (`ARDUINO_USB_CDC_ON_BOOT=0`).
+### Building (separate PlatformIO core)
+
+The Guition envs use a display-tuned framework build (`custom_sdkconfig` in `platformio.ini`): the RGB panel interrupt and its DMA run from IRAM and code executes from PSRAM, so flash writes no longer stall the panel. pioarduino compiles those settings **into the PlatformIO core's shared framework libraries**, which would break or slow every other env. The Guition envs therefore build in their **own PlatformIO core**; `tools/build-scripts/guition_core_dir_guard.py` aborts a Guition build in the default `~/.platformio`.
+
+One-time setup (ESP-IDF's Python tools do not support Python 3.14, and pioarduino 55.03.32 needs PlatformIO 6.1.x):
 
 ```bash
-# First flash only: wipe the factory firmware (erases everything on the board)
-pio run -e guition-jc8048w550-mock -t erase --upload-port /dev/ttyUSB0
-
-# Build and upload (Linux: /dev/ttyUSB0, macOS: /dev/cu.wchusbserial*)
-pio run -e guition-jc8048w550-mock -t upload --upload-port /dev/ttyUSB0
-
-# Serial monitor
-pio device monitor -e guition-jc8048w550-mock --port /dev/ttyUSB0
+uv venv --python python3.12 ~/.platformio-guition-pio
+VIRTUAL_ENV=~/.platformio-guition-pio uv pip install "platformio<6.2"
 ```
 
+Build, flash and monitor (the first build downloads its own toolchain and ESP-IDF and compiles the framework, ~3-4 GB):
+
+Set `PLATFORMIO_CORE_DIR` per command, not with `export`: a Waveshare build (or `tools/grinder.py build`) in a shell that still has it set would run in the Guition core and force a framework reinstall there.
+
+```bash
+alias pio-guition='PLATFORMIO_CORE_DIR=~/.platformio-guition ~/.platformio-guition-pio/bin/pio'
+
+# First flash only: wipe the factory firmware (erases everything on the board)
+pio-guition run -e guition-jc8048w550-mock -t erase --upload-port /dev/ttyUSB0
+
+# Build and upload over the on-board CH340 (Linux: /dev/ttyUSB0, macOS: /dev/cu.wchusbserial*)
+pio-guition run -e guition-jc8048w550-mock -t upload --upload-port /dev/ttyUSB0
+
+# Serial monitor (logs go to the CH340, ARDUINO_USB_CDC_ON_BOOT=0)
+pio-guition device monitor -e guition-jc8048w550-mock --port /dev/ttyUSB0
+```
+
+The hybrid build writes `sdkconfig.defaults`, `sdkconfig.<env>`, `CMakeLists.txt` and `.dummy/` into the project root (git-ignored). When `custom_sdkconfig` changes, the guard deletes the stale `sdkconfig.<env>`, because ESP-IDF would otherwise keep the old values.
+
 **Note:** opening the serial port can reset the board (the CH340 auto-reset circuit pulses EN), so the screen goes black and the firmware reboots. That is expected, not a display fault.
+
+### Display Pipeline
+
+- Two 800x480 RGB565 framebuffers in PSRAM (`rgb_panel_driver.cpp`). LVGL renders the 280x456 UI in partial mode into a 40-row draw buffer in **internal RAM**; each flush is copied (byte-swapped: `LV_COLOR_16_SWAP`) into the hidden back buffer, placed (and for portrait turned) per orientation, and the last flush of a frame switches the panel to it. Redraw areas are rounded to even widths so LVGL never pads rows.
+- A 10-line internal-RAM **bounce buffer** feeds the panel: the CPU copies from the PSRAM framebuffer in the LCD interrupt (core 1). Streaming straight from PSRAM by DMA tore under load.
+- From display init on, `malloc()` requests larger than 32 bytes prefer PSRAM (`HW_MALLOC_INTERNAL_BELOW_BYTES`), so LVGL objects do not fill internal RAM; task stacks, the NimBLE host and DMA buffers keep allocating internal RAM explicitly (the BLE controller's plain allocations now land in PSRAM too).
+- Pixel clock 22 MHz (~53.7 Hz): 16 MHz (~39 Hz) flickered visibly, 24 MHz underran the bounce copies on full redraws (lines and a shifted picture at grind start).
 
 ### Bluetooth Next to the Grinder
 
@@ -121,7 +145,7 @@ python3 tools/grinder.py info --device GrindByWeight-5in
 | R0..R4 | 45, 48, 47, 21, 14 |
 | G0..G5 | 5, 6, 7, 15, 16, 4 |
 | B0..B4 | 8, 3, 46, 9, 1 |
-| Panel timing | 16 MHz pixel clock, falling edge, porches 8/4/8 (H and V) |
+| Panel timing | 22 MHz pixel clock (~53.7 Hz), falling edge, porches 8/4/8 (H and V) |
 | Backlight | GPIO2, LEDC PWM 200 Hz, linear |
 | GT911 touch (I2C0) | SDA 19, SCL 20, RST 38, address 0x5D (0x14 also probed) |
 | UART0 / CH340 (header P5) | TX 43, RX 44 |
@@ -144,10 +168,11 @@ Only GPIO17 and GPIO18 are free on a header, so the third signal has to come fro
 
 ### Known Limits
 
-- **Internal RAM is tight.** LVGL puts its small allocations in internal RAM first and only spills to PSRAM when it is full. The panel therefore streams straight from the PSRAM framebuffer, without an internal-RAM bounce buffer: with a 4-line bounce buffer (2 x 6.4 KB) a FreeRTOS mutex allocation inside `fopen()` failed at the end of a grind and the board rebooted. Without it about 11-14 KB of internal heap stays free.
-- **Tearing.** There is a single framebuffer, so fast redraws (during a grind) show tearing. A tear-free version needs a double framebuffer synchronised to VSYNC.
-- **UI timing.** The UI loop averages about 15-20 ms while grinding (rendering and the panel's PSRAM stream share bandwidth), slightly above its 16 ms interval.
-- **Library versions are not pinned** in `platformio.ini` (the version numbers sit in comments). At the time of writing the Guition build was tested with Arduino_GFX 1.7.0 and LVGL 9.6.0.
+- **Internal RAM.** About 23 KB of internal heap stays free at runtime. LVGL fills internal RAM first unless allocations are steered to PSRAM, and FreeRTOS objects (task stacks, the mutex `fopen()` creates) need internal RAM: without the PSRAM rule, the end of a grind crashed in `fopen()`.
+- **Refresh rate vs. bandwidth.** The pixel clock sits between flicker (too low) and bounce-buffer underruns (too high); change `HW_RGB_PCLK_HZ` only with a grind test.
+- **UI timing.** The bounce copies share core 1 with the UI: the UI loop runs at the panel's frame rate (~18 ms at 22 MHz) and slower during heavy redraws.
+- **Separate toolchain.** Guition builds need `PLATFORMIO_CORE_DIR` set (see above); the Waveshare envs keep using the normal `~/.platformio`.
+- **Library versions are not pinned** in `platformio.ini` (the version numbers sit in comments). At the time of writing the Guition build was tested with Arduino_GFX 1.7.0 (unused on this board) and LVGL 9.6.0.
 
 ---
 

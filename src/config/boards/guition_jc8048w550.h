@@ -61,7 +61,7 @@
 #define HW_RGB_VSYNC_FRONT_PORCH 8
 #define HW_RGB_VSYNC_PULSE_WIDTH 4
 #define HW_RGB_VSYNC_BACK_PORCH 8
-#define HW_RGB_BOUNCE_BUFFER_PX (HW_PANEL_WIDTH_PX * 4)                        // Internal-RAM bounce buffer (2 x 6.4 KB); keeps the picture stable during flash writes
+#define HW_RGB_BOUNCE_BUFFER_PX 0                                              // Internal-RAM bounce buffer (0 = DMA straight from PSRAM, saves internal RAM)
 
 //------------------------------------------------------------------------------
 // BACKLIGHT (LEDC PWM)

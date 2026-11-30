@@ -144,7 +144,9 @@ Only GPIO17 and GPIO18 are free on a header, so the third signal has to come fro
 
 ### Known Limits
 
-- **Internal RAM is tight.** After startup only about 1.5 KB of internal heap is left (LVGL fills internal RAM before spilling to PSRAM). The panel's PSRAM bounce buffer is therefore kept at 4 lines (2 x 6.4 KB); 10 lines left no room for the UI task stack.
+- **Internal RAM is tight.** LVGL puts its small allocations in internal RAM first and only spills to PSRAM when it is full. The panel therefore streams straight from the PSRAM framebuffer, without an internal-RAM bounce buffer: with a 4-line bounce buffer (2 x 6.4 KB) a FreeRTOS mutex allocation inside `fopen()` failed at the end of a grind and the board rebooted. Without it about 11-14 KB of internal heap stays free.
+- **Tearing.** There is a single framebuffer, so fast redraws (during a grind) show tearing. A tear-free version needs a double framebuffer synchronised to VSYNC.
+- **UI timing.** The UI loop averages about 15-20 ms while grinding (rendering and the panel's PSRAM stream share bandwidth), slightly above its 16 ms interval.
 - **Library versions are not pinned** in `platformio.ini` (the version numbers sit in comments). At the time of writing the Guition build was tested with Arduino_GFX 1.7.0 and LVGL 9.6.0.
 
 ---

@@ -82,6 +82,7 @@ void DisplayManager::init() {
     lvgl_display = lv_display_create(screen_width, screen_height);
     lv_display_set_flush_cb(lvgl_display, display_flush_cb);
     lv_display_set_buffers(lvgl_display, draw_buffer, NULL, buffer_size, LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_add_event_cb(lvgl_display, display_rounder_cb, LV_EVENT_INVALIDATE_AREA, NULL);
 
     touch_driver.init();
     lvgl_input = lv_indev_create();
@@ -103,6 +104,21 @@ void DisplayManager::update() {
     lv_timer_handler();
 }
 
+// Round every redraw area to an even pixel width. An even-width RGB565 row is a
+// multiple of 4 bytes, so LVGL never pads rows and its LV_COLOR_16_SWAP pass
+// (which swaps w*h contiguous pixels) covers every pixel. Narrower than the
+// Waveshare's full-width rows, which keeps PSRAM traffic down.
+static_assert(4 % LV_DRAW_BUF_STRIDE_ALIGN == 0,
+              "even-width RGB565 rows (multiple of 4 bytes) must need no stride padding");
+static_assert(HW_DISPLAY_WIDTH_PX % 2 == 0, "even-width rounding needs an even UI width");
+
+void DisplayManager::display_rounder_cb(lv_event_t* e) {
+    lv_area_t* area = static_cast<lv_area_t*>(lv_event_get_param(e));
+
+    area->x1 &= ~1;  // down to even
+    area->x2 |= 1;   // up to odd (UI width is even, so x2 stays inside the view)
+}
+
 void DisplayManager::display_flush_cb(lv_display_t* disp, const lv_area_t* area, uint8_t* px_map) {
     if (!g_display_manager || !g_display_manager->gfx_device) {
         lv_display_flush_ready(disp);
@@ -113,20 +129,14 @@ void DisplayManager::display_flush_cb(lv_display_t* disp, const lv_area_t* area,
     const int16_t panel_y = static_cast<int16_t>(area->y1 + HW_DISPLAY_VIEWPORT_OFFSET_Y_PX);
     const int16_t w = static_cast<int16_t>(lv_area_get_width(area));
     const int16_t h = static_cast<int16_t>(lv_area_get_height(area));
+    uint16_t* pixels = reinterpret_cast<uint16_t*>(px_map);
 
-    // LVGL pads each row to LV_DRAW_BUF_STRIDE_ALIGN bytes, so an odd-width
-    // RGB565 area carries 2 padding bytes per row. Arduino_GFX expects packed
-    // rows: copy in one go when packed, row by row otherwise.
-    const uint32_t stride_bytes = lv_draw_buf_width_to_stride(w, lv_display_get_color_format(disp));
-    const uint32_t packed_bytes = static_cast<uint32_t>(w) * sizeof(uint16_t);
-
-    if (stride_bytes == packed_bytes) {
-        g_display_manager->gfx_device->draw16bitRGBBitmap(panel_x, panel_y, reinterpret_cast<uint16_t*>(px_map), w, h);
+    // LV_COLOR_16_SWAP makes LVGL hand over big-endian RGB565 (same as on the
+    // Waveshare); the framebuffer is native little-endian.
+    if (LV_COLOR_16_SWAP) {
+        g_display_manager->gfx_device->draw16bitBeRGBBitmap(panel_x, panel_y, pixels, w, h);
     } else {
-        for (int16_t row = 0; row < h; ++row) {
-            uint16_t* row_pixels = reinterpret_cast<uint16_t*>(px_map + static_cast<size_t>(row) * stride_bytes);
-            g_display_manager->gfx_device->draw16bitRGBBitmap(panel_x, static_cast<int16_t>(panel_y + row), row_pixels, w, 1);
-        }
+        g_display_manager->gfx_device->draw16bitRGBBitmap(panel_x, panel_y, pixels, w, h);
     }
 
     lv_display_flush_ready(disp);

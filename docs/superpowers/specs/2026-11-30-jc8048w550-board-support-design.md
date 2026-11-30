@@ -248,18 +248,25 @@ No UI, controller, system, task or #2 files change.
 Exact gamma curve and PWM frequency, exact bounce-buffer size if needed, log wording,
 GT911 register-read chunking.
 
-## Outcome on the device (2026-11-30, build #14)
+## Outcome on the device (2026-11-30, build #21)
 
-Values tuned on the device, now in `boards/guition_jc8048w550.h`:
+Values tuned on the device, now in `boards/guition_jc8048w550.h` / `display_manager_rgb.cpp`:
 - Backlight: 200 Hz, gamma 1.0 (1 kHz / gamma 2.0 was too dark at the low end).
-- Bounce buffer: 4 lines (2 x 6.4 KB). 10 lines starved internal RAM and the UI task
-  stack failed to allocate (41.7 KB internal free before task creation, ~1.5 KB after).
-- Flush honours LVGL's row stride (`LV_DRAW_BUF_STRIDE_ALIGN 4`): odd-width RGB565
-  areas carry row padding, which sheared icons and redraws until it was handled.
-  The Waveshare path never sees it because its rounder forces 280-px rows.
-- Colour order correct as listed; GT911 answers at 0x5D (product id "911").
+- No bounce buffer: the panel DMA reads the PSRAM framebuffer directly. A 10-line
+  bounce buffer made the 8 KB UI task stack fail to allocate; a 4-line one left internal
+  RAM so empty that `fopen()` aborted (newlib could not allocate its FreeRTOS mutex) at
+  the end of a grind. LVGL fills internal RAM before spilling to PSRAM, so internal RAM
+  is the scarce resource on this firmware (shared pattern, Waveshare included).
+- Byte order: LVGL 9.6 still applies the legacy `LV_COLOR_16_SWAP 1` from the shared
+  `lv_conf.h` and hands big-endian RGB565 to the flush, so the Guition flush uses
+  `draw16bitBeRGBBitmap` like the Waveshare.
+- Even-width rounder: LVGL's swap covers w*h contiguous pixels and ignores row padding
+  (`LV_DRAW_BUF_STRIDE_ALIGN 4`), so odd-width areas had wrong pixels. Rounding areas
+  to even widths keeps rows packed while redrawing less than full 280-px rows.
+- GT911 answers at 0x5D (product id "911").
 
 User checks passed: centering and colours, touch on all screens with the side bars
-ignored, brightness range and dimming, three simulated grinds without artifacts.
-Black frames seen earlier were serial-port resets (CH340 auto-reset), not the display.
+ignored, brightness range and dimming, three simulated grinds without crash or bobbing.
+Known limit: tearing during fast redraws (single framebuffer, approach A).
+Black frames seen early on were serial-port resets (CH340 auto-reset), not the display.
 Waveshare release env: ELF section sizes byte-identical to the pre-change baseline.

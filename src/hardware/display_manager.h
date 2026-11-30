@@ -45,9 +45,7 @@ public:
 
 private:
     static void display_flush_cb(lv_display_t* disp, const lv_area_t* area, uint8_t* px_map);
-#if !defined(HW_BOARD_GUITION_JC8048W550)
     static void display_rounder_cb(lv_event_t* e);
-#endif
     static void touchpad_read_cb(lv_indev_t* indev, lv_indev_data_t* data);
     static uint32_t millis_cb();
 };

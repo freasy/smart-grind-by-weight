@@ -61,7 +61,7 @@ void ReadyUIController::handle_tab_change(int tab) {
     }
 }
 
-#if HW_DISPLAY_NATIVE_LAYOUT
+#if HW_DISPLAY_SLOW_FULL_REDRAW
 void ReadyUIController::step_tab(int direction) {
     if (!ui_manager_) {
         return;
@@ -150,7 +150,7 @@ void ReadyUIController::register_events() {
             return;
         }
         lv_dir_t dir = lv_indev_get_gesture_dir(lv_indev_get_act());
-#if HW_DISPLAY_NATIVE_LAYOUT
+#if HW_DISPLAY_SLOW_FULL_REDRAW
         if (dir == LV_DIR_LEFT || dir == LV_DIR_RIGHT) {
             // Tabs do not follow the finger on the big display (a full-screen
             // redraw per scroll step is too slow); a swipe moves one page.

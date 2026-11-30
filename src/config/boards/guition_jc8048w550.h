@@ -10,8 +10,8 @@
 // reached through constants.h.
 //
 // The UI renders at the panel's native resolution: 800x480 when the panel is
-// mounted lying (landscape), 480x800 when standing (portrait). Layout sizes
-// scale from the display size (src/ui/ui_metrics.h).
+// mounted lying (landscape), 480x800 when standing (portrait). Sizes keep the
+// 280x456 design values; full-width elements stretch (src/ui/ui_metrics.h).
 
 //------------------------------------------------------------------------------
 // PANEL AND UI VIEWPORT
@@ -25,6 +25,7 @@
 #define HW_MAX_PROFILES 8                                                      // LVGL objects live in PSRAM here, so all stored profiles fit as tabs
 #endif
 #define HW_DISPLAY_NATIVE_LAYOUT 1                                             // UI laid out for the panel size (src/ui/ui_metrics.h)
+#define HW_DISPLAY_SLOW_FULL_REDRAW 1                                          // A full-screen frame takes ~150 ms here (PSRAM framebuffers)
 #define HW_DISPLAY_DRAW_BUFFER_BYTES (280 * 40 * 2)                            // LVGL draw buffer in internal RAM (as before: 40 rows of the old 280 px UI); rows = bytes / (2 x width)
 
 //------------------------------------------------------------------------------

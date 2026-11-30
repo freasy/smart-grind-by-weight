@@ -39,7 +39,7 @@ void ReadyScreen::create() {
     lv_obj_align(tabview, LV_ALIGN_CENTER, 0, 0);
     lv_obj_add_flag(tabview, LV_OBJ_FLAG_SCROLL_CHAIN_VER);
     lv_obj_add_flag(tabview, LV_OBJ_FLAG_GESTURE_BUBBLE);
-#if HW_DISPLAY_NATIVE_LAYOUT
+#if HW_DISPLAY_SLOW_FULL_REDRAW
     // Pages change in one step on a horizontal swipe (ReadyUIController::step_tab)
     // instead of scrolling with the finger.
     lv_obj_remove_flag(lv_tabview_get_content(tabview), LV_OBJ_FLAG_SCROLLABLE);

@@ -52,7 +52,7 @@ void StatusIndicatorController::update_ble_status_icon() {
     auto* bluetooth = ui_manager_->bluetooth_manager;
     if (bluetooth && bluetooth->is_enabled()) {
         lv_obj_clear_flag(ble_status_icon_, LV_OBJ_FLAG_HIDDEN);
-#if HW_DISPLAY_NATIVE_LAYOUT
+#if HW_DISPLAY_SLOW_FULL_REDRAW
         // Setting a style redraws the icon; on the big display that would cost
         // a frame on every UI loop, so only set it when the state changes.
         const int8_t connected = bluetooth->is_connected() ? 1 : 0;
@@ -67,7 +67,7 @@ void StatusIndicatorController::update_ble_status_icon() {
                                     0);
     } else {
         lv_obj_add_flag(ble_status_icon_, LV_OBJ_FLAG_HIDDEN);
-#if HW_DISPLAY_NATIVE_LAYOUT
+#if HW_DISPLAY_SLOW_FULL_REDRAW
         ble_icon_connected_state_ = -1;
 #endif
     }

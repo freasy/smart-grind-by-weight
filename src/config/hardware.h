@@ -74,7 +74,10 @@
 #define HW_DISPLAY_SUPPORTS_ORIENTATION 0                                      // 1 = mounting orientation selectable at runtime (Menu → Display)
 #endif
 #ifndef HW_DISPLAY_NATIVE_LAYOUT
-#define HW_DISPLAY_NATIVE_LAYOUT 0                                             // 1 = UI sizes scale from the display size; 0 = fixed 280x456 layout
+#define HW_DISPLAY_NATIVE_LAYOUT 0                                             // 1 = UI laid out for the display size (full-width elements stretch); 0 = fixed 280x456 layout
+#endif
+#ifndef HW_DISPLAY_SLOW_FULL_REDRAW
+#define HW_DISPLAY_SLOW_FULL_REDRAW 0                                          // 1 = a full-screen redraw takes long: tabs change in one step, no needless restyling
 #endif
 
 // Profiles shown on the ready screen. Every profile tab is built at boot from

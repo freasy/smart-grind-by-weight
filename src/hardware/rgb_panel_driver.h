@@ -84,6 +84,7 @@ private:
     void copy_area_from_front(const DirtyArea& area);
     DirtyArea panel_area_from_ui(int32_t ui_x1, int32_t ui_y1, int32_t ui_x2, int32_t ui_y2) const;
     bool covered_by_next_frame(const DirtyArea& area) const;
+    void take_coverage_as_pending();
 
     esp_lcd_panel_handle_t panel = nullptr;
     uint16_t* frame_buffers[2] = {nullptr, nullptr};
@@ -98,7 +99,7 @@ private:
     DirtyArea pending_sync = {0, 0, 0, 0, false};  // last presented frame, still to copy back
     DirtyArea coverage[kMaxCoverageAreas] = {};    // areas the frame being drawn redraws (panel coordinates)
     uint8_t coverage_count = 0;
-    bool coverage_complete = true;                  // false: more areas than tracked, or a full clear
+    bool coverage_complete = false;                 // false: more areas than tracked, a full clear, or no frame tracked yet
     DirtyArea pending_areas[kMaxCoverageAreas] = {};  // areas of the last presented frame, still to copy back
     uint8_t pending_area_count = 0;
     bool ready = false;

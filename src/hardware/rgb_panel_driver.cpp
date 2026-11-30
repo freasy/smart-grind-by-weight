@@ -357,18 +357,66 @@ void RgbPanelDriver::present() {
 
     presented_at_vsync = vsync_count;
     presented_at_switch = frame_switch_count;
-    // What this frame redrew is what the next frame must copy back: the exact
-    // areas when all were tracked, otherwise the bounding box (pending_sync).
-    pending_area_count = 0;
-    if (coverage_complete) {
-        for (uint8_t i = 0; i < coverage_count; ++i) pending_areas[i] = coverage[i];
-        pending_area_count = coverage_count;
-    }
+    pending_sync = dirty;
+    take_coverage_as_pending();
     coverage_count = 0;  // invalidations from now on belong to the next frame
     coverage_complete = true;
-    pending_sync = dirty;
     dirty.valid = false;
     back_index ^= 1;
+}
+
+namespace {
+uint32_t area_pixels(int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
+    return static_cast<uint32_t>(x2 - x1 + 1) * static_cast<uint32_t>(y2 - y1 + 1);
+}
+
+bool area_contains(int32_t ox1, int32_t oy1, int32_t ox2, int32_t oy2,
+                   int32_t ix1, int32_t iy1, int32_t ix2, int32_t iy2) {
+    return ix1 >= ox1 && iy1 >= oy1 && ix2 <= ox2 && iy2 <= oy2;
+}
+}  // namespace
+
+// What the presented frame redrew is what the next frame must copy back into
+// the other buffer: the areas LVGL reported, or the bounding box of all writes
+// (pending_sync, used when pending_area_count is 0).
+// The reported areas, not the joined areas LVGL actually drew, are enough:
+// joining only adds pixels that did not change, and those already match in
+// both buffers.
+// LVGL reports an area before checking whether an earlier one contains it, so
+// the list holds duplicates and overlaps; copying each of them would copy the
+// same pixels several times (a screen change could copy the whole frame 2-3x,
+// and that PSRAM traffic starves the panel's scan-out). Contained areas are
+// dropped, and once the rest copies at least as many pixels as the bounding
+// box, the bounding box is copied once instead.
+void RgbPanelDriver::take_coverage_as_pending() {
+    pending_area_count = 0;
+    if (!coverage_complete || !pending_sync.valid) {
+        return;
+    }
+
+    const uint32_t bounding_pixels = area_pixels(pending_sync.x1, pending_sync.y1, pending_sync.x2, pending_sync.y2);
+    uint32_t listed_pixels = 0;
+    for (uint8_t i = 0; i < coverage_count; ++i) {
+        const DirtyArea& area = coverage[i];
+        bool redundant = false;
+        for (uint8_t j = 0; j < coverage_count && !redundant; ++j) {
+            if (j == i) continue;
+            const DirtyArea& other = coverage[j];
+            const bool inside_other = area_contains(other.x1, other.y1, other.x2, other.y2,
+                                                    area.x1, area.y1, area.x2, area.y2);
+            const bool same_area = inside_other && area_contains(area.x1, area.y1, area.x2, area.y2,
+                                                                 other.x1, other.y1, other.x2, other.y2);
+            redundant = inside_other && (!same_area || j < i);  // of equal areas, keep the first
+        }
+        if (redundant) continue;
+
+        pending_areas[pending_area_count++] = area;
+        listed_pixels += area_pixels(area.x1, area.y1, area.x2, area.y2);
+    }
+
+    if (listed_pixels >= bounding_pixels) {
+        pending_area_count = 0;  // one bounding-box copy is no more work
+    }
 }
 
 void RgbPanelDriver::mark_dirty(int32_t x, int32_t y, int32_t width, int32_t height) {

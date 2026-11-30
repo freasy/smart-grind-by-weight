@@ -25,6 +25,16 @@ uint32_t brightness_to_duty(float brightness) {
     return static_cast<uint32_t>(lroundf(perceptual * static_cast<float>(kBacklightMaxDuty)));
 }
 
+// True while LVGL renders a frame. LVGL also sends LV_EVENT_INVALIDATE_AREA
+// during rendering, with a made-up probe area to size its draw buffer
+// (get_max_row() in lv_refr.c); only areas reported outside rendering are
+// real invalidations of the next frame.
+bool lvgl_rendering = false;
+
+void render_state_cb(lv_event_t* e) {
+    lvgl_rendering = lv_event_get_code(e) == LV_EVENT_RENDER_START;
+}
+
 }  // namespace
 
 void DisplayManager::init() {
@@ -36,7 +46,9 @@ void DisplayManager::init() {
     gfx_device = nullptr;  // Arduino_GFX is not used on this board
 
     // The mounting decides the LVGL resolution, so it is read before the display exists.
+#if HW_DISPLAY_SUPPORTS_ORIENTATION
     rgb_panel.set_orientation(load_saved_display_orientation());
+#endif
     if (!rgb_panel.init()) {
         LOG_BLE("[DISPLAY] ERROR: RGB panel init failed - display disabled\n");
         return;
@@ -73,6 +85,8 @@ void DisplayManager::init() {
     lv_display_set_flush_cb(lvgl_display, display_flush_cb);
     lv_display_set_buffers(lvgl_display, draw_buffer, NULL, buffer_size, LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_add_event_cb(lvgl_display, display_rounder_cb, LV_EVENT_INVALIDATE_AREA, NULL);
+    lv_display_add_event_cb(lvgl_display, render_state_cb, LV_EVENT_RENDER_START, NULL);
+    lv_display_add_event_cb(lvgl_display, render_state_cb, LV_EVENT_RENDER_READY, NULL);
 
     touch_driver.init();
     lvgl_input = lv_indev_create();
@@ -112,8 +126,9 @@ void DisplayManager::display_rounder_cb(lv_event_t* e) {
     area->x1 &= ~1;  // down to even
     area->x2 |= 1;   // up to odd (UI width is even, so x2 stays inside the view)
 
-    // LVGL redraws every area it reports here in the next frame.
-    if (g_display_manager) {
+    // LVGL redraws every area it reports here in the next frame (the probe
+    // areas sent while rendering still need the rounding, but are no redraws).
+    if (g_display_manager && !lvgl_rendering) {
         g_display_manager->rgb_panel.add_upcoming_coverage(area->x1, area->y1, area->x2, area->y2);
     }
 }

@@ -10,14 +10,14 @@
 // (HW_DISPLAY_NATIVE_LAYOUT 1, Guition) text, buttons and spacing keep their
 // design size; only elements that span the full width stretch with the screen,
 // keeping the same margins. Free space stays free for future content.
-//   UI_PX(n)          a size, offset, padding or radius (design size everywhere)
-//   UI_FONT(n)        the Montserrat font of that design size
 //   UI_WIDTH(n)       a full-width element (design width n of the 280 px screen)
 //   UI_WIDTH_HALF(n)  one of two side-by-side elements spanning the width
+//   UI_IS_LANDSCAPE() the display is wider than high (landscape dashboard)
 // On the Waveshare all of them are compile-time identities.
+// UI_PX(n) and UI_FONT(n) change nothing on either board; they only mark a
+// literal as a design size (kept so a scaled layout stays a one-line change).
 
 #define UI_DESIGN_WIDTH_PX 280
-#define UI_DESIGN_HEIGHT_PX 456
 
 #define UI_PX(design_px) (design_px)
 #define UI_FONT(design_size) (&lv_font_montserrat_##design_size)

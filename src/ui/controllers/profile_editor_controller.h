@@ -22,12 +22,15 @@ private:
     bool upper_case_ = true;
     bool list_cleanup_pending_ = false;
     bool name_cleanup_pending_ = false;
+    bool detail_cleanup_pending_ = false;
 
     ProfileEditorPages* pages() const;
     lv_obj_t* menu() const;
 
     void populate_list();
     void populate_detail();
+    // Creates the profile page (and its event callbacks) when it is first needed.
+    void ensure_detail_page();
     void open_profile(int index);
     void open_name_editor();
     void edit_target(GrindMode mode);
@@ -40,8 +43,13 @@ private:
     // Frees pages the user has left. Deferred to the next LVGL cycle because
     // the event that left the page may still be running on one of its objects.
     void schedule_cleanup();
+    // Queues `callback` for the next LVGL cycle unless it is already queued.
+    void schedule_once(bool& pending, lv_async_cb_t callback);
+    // True while `current` is the profile page or the name page above it.
+    bool is_detail_page_needed(lv_obj_t* current) const;
     static void list_cleanup_cb(void* user_data);
     static void name_cleanup_cb(void* user_data);
+    static void detail_cleanup_cb(void* user_data);
 
     static void menu_page_changed_cb(lv_event_t* e);
     static void list_row_clicked_cb(lv_event_t* e);

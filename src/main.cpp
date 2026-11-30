@@ -123,6 +123,9 @@ void setup() {
     
     LOG_BLE("✅ Task module dependencies initialized\n");
     
+    // Internal RAM left for the task stacks after the UI has been built
+    log_internal_heap("before task creation");
+
     // Initialize TaskManager with hardware and system interfaces
     LOG_BLE("[STARTUP] Initializing FreeRTOS Task Architecture...\n");
     bool task_init_success = task_manager.init(&hardware_manager, &state_machine, &profile_controller, 

@@ -7,7 +7,8 @@ struct ProfileEditorItem {
     const char* name;
     float weight;
     float time_seconds;
-    bool selected;  // the profile currently active on the ready screen
+    bool selected;        // the profile currently active on the ready screen
+    bool on_home_screen;  // has a ready-screen tab (false past the board limit)
 };
 
 // Menu → Settings → Profiles: three lv_menu sub-pages (profile list, one
@@ -15,8 +16,9 @@ struct ProfileEditorItem {
 // pages and attaches the event callbacks.
 //
 // Memory: on the Waveshare board LVGL objects live in internal RAM, so only the
-// small profile page exists permanently. The list rows exist while the list is
-// shown, and the name page (text field + keyboard) only while it is open.
+// empty list page exists permanently. The list rows exist while the list is
+// shown, the profile page while it (or the name page above it) is open, and the
+// name page (text field + keyboard) only while it is open.
 class ProfileEditorPages {
 public:
     // Label of the space bar; the controller inserts ' ' for it.
@@ -29,14 +31,18 @@ public:
     lv_obj_t* get_name_page() const { return name_page_; }
 
     // Profile list page. Rows are recreated on every call; each row carries its
-    // profile index as LVGL user data. clear_list() frees them again.
-    void populate_list(const ProfileEditorItem items[], int count, bool can_add);
+    // profile index as LVGL user data. clear_list() frees them again. Without
+    // `can_add`, `limit_note` replaces the add button.
+    void populate_list(const ProfileEditorItem items[], int count, bool can_add, const char* limit_note);
     void clear_list();
     bool has_list_rows() const { return list_populated_; }
     lv_obj_t* get_list_row(int index) const;
     lv_obj_t* get_add_button() const { return add_button_; }
 
-    // Single profile page
+    // Single profile page, created on demand.
+    lv_obj_t* create_detail_page();
+    void destroy_detail_page();
+    bool has_detail_page() const { return detail_page_ != nullptr; }
     void populate_detail(const ProfileEditorItem& item, bool can_delete);
     lv_obj_t* get_name_row() const { return name_row_; }
     lv_obj_t* get_weight_row() const { return weight_row_; }
@@ -76,5 +82,4 @@ private:
     lv_obj_t* keyboard_ = nullptr;
 
     void create_list_page(lv_obj_t* menu);
-    void create_detail_page(lv_obj_t* menu);
 };

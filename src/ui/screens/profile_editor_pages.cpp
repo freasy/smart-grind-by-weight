@@ -9,6 +9,7 @@ constexpr int32_t kRowMarginPx = 10;
 constexpr int32_t kListNameWidthPx = 180;  // row content minus chevron; longer names end with "..."
 constexpr int32_t kNameFieldHeightPx = 56;
 constexpr int32_t kKeyboardHeightPx = 290;
+constexpr lv_opa_t kOffHomeScreenRowOpa = LV_OPA_50;  // rows past the board's profile limit
 
 // Characters a profile name may contain (enforced by the text field too).
 constexpr char kNameAcceptedChars[] =
@@ -132,7 +133,6 @@ void format_targets(char* buffer, size_t size, float weight, float time_seconds)
 void ProfileEditorPages::create(lv_obj_t* menu) {
     menu_ = menu;
     create_list_page(menu);
-    create_detail_page(menu);
 }
 
 void ProfileEditorPages::create_list_page(lv_obj_t* menu) {
@@ -149,7 +149,8 @@ void ProfileEditorPages::clear_list() {
     list_populated_ = false;
 }
 
-void ProfileEditorPages::populate_list(const ProfileEditorItem items[], int count, bool can_add) {
+void ProfileEditorPages::populate_list(const ProfileEditorItem items[], int count, bool can_add,
+                                       const char* limit_note) {
     clear_list();
     list_populated_ = true;
 
@@ -165,6 +166,9 @@ void ProfileEditorPages::populate_list(const ProfileEditorItem items[], int coun
         lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_user_data(row, reinterpret_cast<void*>(static_cast<intptr_t>(i)));
+        if (!items[i].on_home_screen) {
+            lv_obj_set_style_opa(row, kOffHomeScreenRowOpa, 0);  // no ready-screen tab: shown dimmed, still editable
+        }
 
         // Text column must not take the click, so the whole row reacts.
         lv_obj_t* text_column = lv_obj_create(row);
@@ -201,7 +205,7 @@ void ProfileEditorPages::populate_list(const ProfileEditorItem items[], int coun
         lv_obj_set_style_margin_top(add_button_, 4, 0);
         lv_obj_set_style_margin_bottom(add_button_, kRowMarginPx, 0);
     } else {
-        create_description(list_page_, "Maximum number of profiles reached.");
+        create_description(list_page_, limit_note);
     }
 }
 
@@ -212,8 +216,11 @@ lv_obj_t* ProfileEditorPages::get_list_row(int index) const {
     return list_rows_[index];
 }
 
-void ProfileEditorPages::create_detail_page(lv_obj_t* menu) {
-    detail_page_ = lv_menu_page_create(menu, "Profile");
+lv_obj_t* ProfileEditorPages::create_detail_page() {
+    if (detail_page_) {
+        return detail_page_;
+    }
+    detail_page_ = lv_menu_page_create(menu_, "Profile");
     setup_page(detail_page_);
 
     name_row_ = create_value_row(detail_page_, "Name", &name_value_label_);
@@ -225,9 +232,29 @@ void ProfileEditorPages::create_detail_page(lv_obj_t* menu) {
 
     last_profile_hint_ = create_description(detail_page_, "The last profile cannot be deleted.");
     lv_obj_set_style_margin_top(last_profile_hint_, 20, 0);
+    return detail_page_;
+}
+
+void ProfileEditorPages::destroy_detail_page() {
+    if (!detail_page_) {
+        return;
+    }
+    lv_obj_delete(detail_page_);  // also deletes its rows and buttons
+    detail_page_ = nullptr;
+    name_row_ = nullptr;
+    name_value_label_ = nullptr;
+    weight_row_ = nullptr;
+    weight_value_label_ = nullptr;
+    time_row_ = nullptr;
+    time_value_label_ = nullptr;
+    delete_button_ = nullptr;
+    last_profile_hint_ = nullptr;
 }
 
 void ProfileEditorPages::populate_detail(const ProfileEditorItem& item, bool can_delete) {
+    if (!detail_page_) {
+        return;
+    }
     lv_menu_set_page_title(detail_page_, item.name);
     lv_label_set_text(name_value_label_, item.name);
 

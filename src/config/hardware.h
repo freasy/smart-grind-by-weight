@@ -74,6 +74,15 @@
 #define HW_DISPLAY_SUPPORTS_ORIENTATION 0                                      // 1 = mounting orientation selectable at runtime (Menu → Display)
 #endif
 
+// Profiles shown on the ready screen. Every profile tab is built at boot from
+// internal RAM, before the FreeRTOS task stacks are allocated, so the board's
+// free internal RAM sets this limit (a board header may raise it; a build flag
+// -DHW_MAX_PROFILES=<n> overrides it for testing). The stored list can hold up
+// to USER_PROFILE_MAX_COUNT profiles on every board.
+#ifndef HW_MAX_PROFILES
+#define HW_MAX_PROFILES 5                                                      // Waveshare: profiles that can be created and shown as tabs
+#endif
+
 //------------------------------------------------------------------------------
 // SERIAL COMMUNICATION
 //------------------------------------------------------------------------------

@@ -138,8 +138,9 @@ public:
     GrindController* get_grind_controller() { return grind_controller; }
     OtaDataExportController* get_ota_data_export_controller() { return ota_data_export_controller_.get(); }
     void set_current_tab(int tab) { current_tab = tab; }
-    // The MENU tab follows the profile tabs, so its index equals the profile count.
-    int menu_tab_index() const { return profile_controller ? profile_controller->get_profile_count() : 0; }
+    // The MENU tab follows the profile tabs, so its index equals the number of
+    // profiles shown on the ready screen.
+    int menu_tab_index() const { return profile_controller ? profile_controller->get_home_profile_count() : 0; }
     bool is_menu_tab_active() const { return current_tab >= menu_tab_index(); }
     
     // Opens the EDIT screen for one profile's weight or time target.

@@ -6,7 +6,8 @@
 
 static_assert(USER_MAX_TARGET_TIME_S + GRIND_TIMEOUT_TIME_MODE_MARGIN_SEC <= GRIND_TIMEOUT_SEC,
               "GRIND_TIMEOUT_SEC sizes the log buffers and must cover the longest time-mode grind");
-static_assert(USER_PROFILE_MAX_COUNT >= 4, "Default profile list needs at least 4 slots");
+static_assert(HW_MAX_PROFILES >= 4, "The 4 default profiles must all fit on the ready screen");
+static_assert(HW_MAX_PROFILES <= USER_PROFILE_MAX_COUNT, "The board limit cannot exceed the stored list size");
 
 namespace {
 constexpr char kDefaultNamePrefix[] = "PROFILE";
@@ -60,8 +61,8 @@ void ProfileController::load_profiles() {
     } else if (result == profile_store::LoadResult::UNPARSABLE) {
         source = "rebuilt, unreadable list backed up";
     }
-    LOG_BLE("[PROFILES] %u profiles (%s), selected %u, next id %u, backup %u B\n",
-            list.count, source, list.current_index, list.next_id,
+    LOG_BLE("[PROFILES] %u profiles (%s), %d on the ready screen (limit %d), selected %u, next id %u, backup %u B\n",
+            list.count, source, get_home_profile_count(), HW_MAX_PROFILES, list.current_index, list.next_id,
             static_cast<unsigned>(profile_store::backup_size(*preferences)));
 
     int stored_mode = preferences->getInt("grind_mode", static_cast<int>(GrindMode::WEIGHT));
@@ -91,7 +92,9 @@ void ProfileController::sanitize_loaded_list() {
             }
         }
     }
-    if (list.current_index >= list.count) {
+    // Only profiles with a ready-screen tab can be selected. A selection past the
+    // board limit falls back to the first profile (the profiles themselves stay).
+    if (list.current_index >= get_home_profile_count()) {
         list.current_index = 0;
     }
 }

@@ -8,6 +8,11 @@
 // Owns the user's editable profile list (1..USER_PROFILE_MAX_COUNT entries).
 // Profiles are addressed by list index for the UI; `get_profile_id()` returns
 // the stable id that grind logs record.
+//
+// New profiles can be added up to the board limit HW_MAX_PROFILES, and only
+// that many become ready-screen tabs. A stored list with more profiles (saved by
+// a build with a higher limit) is kept as it is: the profiles past the limit stay
+// editable in the profile list until enough are deleted.
 class ProfileController {
 private:
     ProfileList list;
@@ -27,7 +32,11 @@ public:
 
     // List management
     int get_profile_count() const { return list.count; }
-    bool can_add_profile() const { return list.count < USER_PROFILE_MAX_COUNT; }
+    // Profiles shown as ready-screen tabs: the first HW_MAX_PROFILES of the list.
+    int get_home_profile_count() const { return list.count < HW_MAX_PROFILES ? list.count : HW_MAX_PROFILES; }
+    // Stored profiles past the board limit (only after a build with a higher limit).
+    int get_hidden_profile_count() const { return list.count - get_home_profile_count(); }
+    bool can_add_profile() const { return list.count < HW_MAX_PROFILES; }
     bool can_delete_profile() const { return list.count > 1; }
     // Appends a copy of the selected profile's targets under a free default
     // name ("PROFILE n"). Returns the new index, or -1 when the list is full.

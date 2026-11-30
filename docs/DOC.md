@@ -294,7 +294,7 @@ Access via **Menu → Diagnostics → Noise Floor**.
 ## 📱 Usage Guide
 
 ### Grinding Profiles
-Profiles are an editable list of up to 8 entries. Default grind-by-weight targets (time-mode values shown in parenthesis):
+Profiles are an editable list of up to 5 entries on the Waveshare grinder (8 on the Guition test bench). Default grind-by-weight targets (time-mode values shown in parenthesis):
 - **SINGLE**: 9 g (5 s)
 - **DOUBLE**: 18 g (10 s)
 - **CUSTOM**: 21.5 g (12 s)
@@ -302,7 +302,8 @@ Profiles are an editable list of up to 8 entries. Default grind-by-weight target
 
 Open **Menu → Settings → Profiles** to manage them:
 - **Tap a profile** to open it: change its **Name**, **Weight** or **Time**, or **Delete** it (with confirmation). The last remaining profile cannot be deleted.
-- **+ Add profile** creates a copy of the selected profile's targets and opens the keyboard so you can name it right away. The button disappears once 8 profiles exist.
+- **+ Add profile** creates a copy of the selected profile's targets and opens the keyboard so you can name it right away. The button disappears once the limit (5, or 8 on the Guition) is reached.
+- **More profiles than the limit** (saved by a firmware with a higher limit) are all kept: the first ones get a tab on the main screen, the rest are shown dimmed in the list and can still be edited or deleted. A note tells you how many to delete before all fit and new ones can be added.
 - **Names** have up to 10 characters (letters, digits, spaces). The keyboard works like a phone keyboard: number row, QWERTY letters, ⇧ toggles upper/lower case, ⌫ deletes, ✓ saves. The back arrow leaves without saving.
 - Weight targets range from 5 g to 1000 g, time targets from 0.5 s to 60 s.
 
@@ -362,7 +363,7 @@ Need a simple live readout? Open **Menu → Scale** to jump into a full-screen w
 ```
 Main Screen (swipe left/right between tabs, up/down to toggle weight/time mode if enabled)
 |
-+-- Profile tabs (1-8, in list order; page dots show the position)
++-- Profile tabs (1-5, or 1-8 on the Guition, in list order; page dots show the position)
 |   |-- Target display (long press to edit)
 |   |-- GRIND button (red=weight, blue=time)
 |   \-- Time mode completion: OK + PULSE buttons
@@ -377,7 +378,7 @@ Main Screen (swipe left/right between tabs, up/down to toggle weight/time mode i
     |
     +-- Settings
     |   +-- Profiles
-    |   |   |-- Profile list (tap to open, + Add profile up to 8)
+    |   |   |-- Profile list (tap to open, + Add profile up to the limit)
     |   |   \-- Profile page: Name (keyboard), Weight, Time, Delete
     |   |
     |   +-- Bluetooth

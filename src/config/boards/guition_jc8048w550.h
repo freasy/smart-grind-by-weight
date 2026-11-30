@@ -24,6 +24,9 @@
 #define HW_DISPLAY_VIEWPORT_OFFSET_Y_PX ((HW_PANEL_HEIGHT_PX - HW_DISPLAY_HEIGHT_PX) / 2) // 12 px top/bottom bars
 #define HW_DISPLAY_MINIMAL_BRIGHTNESS_PERCENT 15                               // Minimum brightness percentage (to avoid too dim to see)
 #define HW_DISPLAY_SUPPORTS_ORIENTATION 1                                      // Landscape/portrait (+180°) selectable in Menu → Display
+#ifndef HW_MAX_PROFILES
+#define HW_MAX_PROFILES 8                                                      // LVGL objects live in PSRAM here, so all stored profiles fit as tabs
+#endif
 // Portrait mounting: the UI is turned 90° and shown as a 456x280 block
 #define HW_DISPLAY_PORTRAIT_OFFSET_X_PX ((HW_PANEL_WIDTH_PX - HW_DISPLAY_HEIGHT_PX) / 2)  // 172 px left/right bars
 #define HW_DISPLAY_PORTRAIT_OFFSET_Y_PX ((HW_PANEL_HEIGHT_PX - HW_DISPLAY_WIDTH_PX) / 2)  // 100 px top/bottom bars

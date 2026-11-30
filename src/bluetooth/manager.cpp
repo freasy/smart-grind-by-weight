@@ -1185,9 +1185,9 @@ void BluetoothManager::generate_diagnostic_report() {
         const int count = profile_controller.get_profile_count();
         int written = snprintf(buf, sizeof(buf),
             "[PROFILES]\n"
-            "  Count: %d / %d\n"
+            "  Count: %d (limit %d)\n"
             "  Selected index: %d\n",
-            count, USER_PROFILE_MAX_COUNT,
+            count, HW_MAX_PROFILES,
             profile_controller.get_current_profile());
         for (int i = 0; i < count && written > 0 && written < static_cast<int>(sizeof(buf)); ++i) {
             written += snprintf(buf + written, sizeof(buf) - written,

@@ -19,7 +19,7 @@ void ReadyUIController::rebuild_profiles() {
 
     const ProfileController& profiles = *ui_manager_->profile_controller;
     const char* names[USER_PROFILE_MAX_COUNT];
-    const int count = profiles.get_profile_count();
+    const int count = profiles.get_home_profile_count();
     for (int i = 0; i < count; ++i) {
         names[i] = profiles.get_profile_name(i);
     }
@@ -35,7 +35,7 @@ void ReadyUIController::refresh_profiles() {
 
     const ProfileController& profiles = *ui_manager_->profile_controller;
     float values[USER_PROFILE_MAX_COUNT];
-    const int count = profiles.get_profile_count();
+    const int count = profiles.get_home_profile_count();
     for (int i = 0; i < count; ++i) {
         values[i] = get_profile_target(profiles, ui_manager_->current_mode, i);
     }

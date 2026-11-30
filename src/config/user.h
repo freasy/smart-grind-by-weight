@@ -10,7 +10,7 @@
 //------------------------------------------------------------------------------
 // COFFEE PROFILES
 //------------------------------------------------------------------------------
-#define USER_PROFILE_MAX_COUNT 8                                               // Maximum number of profiles the user can create
+#define USER_PROFILE_MAX_COUNT 8                                               // Profiles the stored list can hold (NVS blob, same on every board); the board limit HW_MAX_PROFILES caps how many can be created
 #define USER_PROFILE_NAME_MAX_CHARS 10                                         // Maximum visible characters in a profile name
 #define USER_PROFILE_NAME_MAX_LENGTH (USER_PROFILE_NAME_MAX_CHARS + 1)         // Name buffer size including the terminating NUL
 #define USER_DEFAULT_PROFILE_INDEX 1                                           // Profile selected on a fresh device (DOUBLE)

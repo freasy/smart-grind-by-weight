@@ -665,11 +665,6 @@ float MenuUIController::get_screensaver_brightness() const {
 }
 
 #if HW_DISPLAY_SUPPORTS_ORIENTATION
-namespace {
-constexpr char kDisplayPrefsNamespace[] = "display";
-constexpr char kOrientationKey[] = "orientation";
-}  // namespace
-
 void MenuUIController::handle_display_orientation_radio_button() {
     if (!ui_manager_) return;
 
@@ -679,26 +674,33 @@ void MenuUIController::handle_display_orientation_radio_button() {
 
     const int selected = radio_button_group_get_selection(radio_group);
     if (selected < 0 || selected >= kDisplayOrientationCount) return;
+    const DisplayOrientation orientation = static_cast<DisplayOrientation>(selected);
+    DisplayManager* display = hardware->get_display();
 
-    Preferences prefs;
-    prefs.begin(kDisplayPrefsNamespace, false);
-    prefs.putUChar(kOrientationKey, static_cast<uint8_t>(selected));
-    prefs.end();
-
-    // Applies immediately: the next frame is drawn in the new orientation.
-    hardware->get_display()->set_orientation(static_cast<DisplayOrientation>(selected));
-}
-
-DisplayOrientation MenuUIController::get_saved_display_orientation() const {
-    Preferences prefs;
-    prefs.begin(kDisplayPrefsNamespace, false);  // writable so the namespace exists on first boot
-    uint8_t stored = prefs.getUChar(kOrientationKey, static_cast<uint8_t>(DisplayOrientation::LANDSCAPE));
-    prefs.end();
-
-    if (stored >= kDisplayOrientationCount) {
-        stored = static_cast<uint8_t>(DisplayOrientation::LANDSCAPE);
+    if (!display->orientation_change_needs_restart(orientation)) {
+        // 180° flip: same layout, applied immediately.
+        save_display_orientation(orientation);
+        display->set_orientation(orientation);
+        return;
     }
-    return static_cast<DisplayOrientation>(stored);
+
+    // Portrait <-> landscape changes the UI size, which is fixed at boot.
+    ui_manager_->show_confirmation(
+        "Restart",
+        "Switching between portrait and landscape restarts the grinder.",
+        "RESTART",
+        lv_color_hex(THEME_COLOR_ACCENT),
+        [orientation]() {
+            save_display_orientation(orientation);
+            LOG_BLE("[DISPLAY] Restarting to apply orientation %u\n", static_cast<unsigned>(orientation));
+            delay(100);
+            esp_restart();
+        },
+        "CANCEL",
+        [this]() {
+            // Keep the current orientation selected.
+            ui_manager_->menu_screen.update_display_orientation();
+        });
 }
 #endif
 

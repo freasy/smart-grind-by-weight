@@ -1,4 +1,5 @@
 #include "ui_manager.h"
+#include "ui_metrics.h"
 #include <Arduino.h>
 #include <Preferences.h>
 #include <cmath>
@@ -38,6 +39,11 @@ void UIManager::init(HardwareManager* hw_mgr, StateMachine* sm,
     jog_start_time = 0;
     jog_stage = 1;
     
+#if HW_DISPLAY_NATIVE_LAYOUT
+    // Layout sizes follow the display (480x800 portrait / 800x480 landscape)
+    ui_metrics_init(hardware_manager->get_display()->get_width(), hardware_manager->get_display()->get_height());
+#endif
+
     // Initialize controller scaffolding (instances only)
     init_controllers();
 
@@ -59,12 +65,6 @@ void UIManager::init(HardwareManager* hw_mgr, StateMachine* sm,
     }
     hardware_manager->get_display()->set_brightness(initial_brightness);
 
-#if HW_DISPLAY_SUPPORTS_ORIENTATION
-    // Restore the saved orientation (Menu → Display)
-    if (menu_controller_) {
-        hardware_manager->get_display()->set_orientation(menu_controller_->get_saved_display_orientation());
-    }
-#endif
     
     // Register grind event callback
     grind_controller->set_ui_event_callback(GrindingUIController::dispatch_event);

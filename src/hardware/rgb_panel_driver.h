@@ -32,25 +32,34 @@ public:
     // interrupt is allocated there. Not for direct use.
     bool create_panel();
 
-    // Copies a block of RGB565 pixels given in logical UI coordinates (280x456
-    // portrait) into the back buffer, placed and turned for the current
-    // orientation. `big_endian` swaps each pixel's bytes on the way (LVGL's
+    // Logical UI size for the current orientation: the whole panel, turned for
+    // portrait mounting (800x480 landscape, 480x800 portrait).
+    int32_t ui_width() const;
+    int32_t ui_height() const;
+
+    // Copies a block of RGB565 pixels given in logical UI coordinates into the
+    // back buffer, turned for the current orientation. `big_endian` swaps each pixel's bytes on the way (LVGL's
     // LV_COLOR_16_SWAP). Waits (at most two panel frames) until the back buffer
     // is off screen.
     void write_ui_area(int32_t ui_x, int32_t ui_y, int32_t width, int32_t height,
                        const uint16_t* pixels, bool big_endian);
 
     // Maps a raw touch point on the panel to logical UI coordinates. Returns
-    // false for points outside the UI (the black bars).
+    // false for points outside the panel.
     bool ui_point_from_panel(int32_t panel_x, int32_t panel_y, int32_t* ui_x, int32_t* ui_y) const;
+
+    // Tells the driver that the next frame redraws this UI area (inclusive
+    // coordinates, from LVGL's invalidation). The copy-back of the previous
+    // frame is skipped when the next frame redraws that region anyway.
+    void add_upcoming_coverage(int32_t ui_x1, int32_t ui_y1, int32_t ui_x2, int32_t ui_y2);
 
     // Schedules everything written since the last present() for scan-out.
     // Does not block; the next write_ui_area() waits for the switch if needed.
     void present();
 
     // Sets the mounting orientation for all following writes and touch mapping.
-    // The next frame first clears the back buffer (the UI area may move); the
-    // caller redraws the whole UI.
+    // The next frame first clears the back buffer; the caller redraws the whole
+    // UI. A change between portrait and landscape also changes ui_width/height.
     void set_orientation(DisplayOrientation new_orientation);
     DisplayOrientation get_orientation() const { return orientation; }
 
@@ -61,6 +70,7 @@ private:
     };
 
     static constexpr bool kBounceMode = HW_RGB_BOUNCE_BUFFER_PX > 0;
+    static constexpr uint8_t kMaxCoverageAreas = 8;  // more areas: copy-back as usual (safe)
     static constexpr uint32_t kVsyncsUntilBufferFree = 2;  // DMA-relink mode only
 
     static bool on_vsync(esp_lcd_panel_handle_t panel, const esp_lcd_rgb_panel_event_data_t* event,
@@ -72,6 +82,8 @@ private:
     void wait_until_back_buffer_free();
     void clear_back_buffer();
     void copy_area_from_front(const DirtyArea& area);
+    DirtyArea panel_area_from_ui(int32_t ui_x1, int32_t ui_y1, int32_t ui_x2, int32_t ui_y2) const;
+    bool covered_by_next_frame(const DirtyArea& area) const;
 
     esp_lcd_panel_handle_t panel = nullptr;
     uint16_t* frame_buffers[2] = {nullptr, nullptr};
@@ -84,6 +96,11 @@ private:
     uint32_t presented_at_switch = 0;
     DirtyArea dirty = {0, 0, 0, 0, false};         // written into the back buffer this frame
     DirtyArea pending_sync = {0, 0, 0, 0, false};  // last presented frame, still to copy back
+    DirtyArea coverage[kMaxCoverageAreas] = {};    // areas the frame being drawn redraws (panel coordinates)
+    uint8_t coverage_count = 0;
+    bool coverage_complete = true;                  // false: more areas than tracked, or a full clear
+    DirtyArea pending_areas[kMaxCoverageAreas] = {};  // areas of the last presented frame, still to copy back
+    uint8_t pending_area_count = 0;
     bool ready = false;
     bool vsync_timeout_logged = false;
     DisplayOrientation orientation = DisplayOrientation::LANDSCAPE;

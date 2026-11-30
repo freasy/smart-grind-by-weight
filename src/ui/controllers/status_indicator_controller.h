@@ -1,5 +1,6 @@
 #pragma once
 #include <lvgl.h>
+#include "../../config/constants.h"
 
 class UIManager;
 
@@ -19,5 +20,8 @@ private:
 
     UIManager* ui_manager_;
     lv_obj_t* ble_status_icon_ = nullptr;
+#if HW_DISPLAY_NATIVE_LAYOUT
+    int8_t ble_icon_connected_state_ = -1;  // -1 = colour not set yet
+#endif
     lv_obj_t* warning_icon_ = nullptr;
 };

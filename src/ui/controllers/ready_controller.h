@@ -17,6 +17,10 @@ public:
     // Updates the displayed targets only.
     void refresh_profiles();
     void handle_tab_change(int tab);
+#if HW_DISPLAY_NATIVE_LAYOUT
+    // Moves one tab left (-1) or right (+1); used where tabs do not scroll with the finger.
+    void step_tab(int direction);
+#endif
     void handle_profile_long_press();
     void toggle_mode();
 

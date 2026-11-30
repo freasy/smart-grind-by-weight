@@ -61,6 +61,20 @@ void ReadyUIController::handle_tab_change(int tab) {
     }
 }
 
+#if HW_DISPLAY_NATIVE_LAYOUT
+void ReadyUIController::step_tab(int direction) {
+    if (!ui_manager_) {
+        return;
+    }
+    const int target = ui_manager_->current_tab + direction;
+    if (target < 0 || target > ui_manager_->menu_tab_index()) {
+        return;
+    }
+    ui_manager_->ready_screen.set_active_tab(target);
+    handle_tab_change(target);
+}
+#endif
+
 void ReadyUIController::handle_profile_long_press() {
     if (!ui_manager_ || !ui_manager_->state_machine) {
         return;
@@ -136,6 +150,19 @@ void ReadyUIController::register_events() {
             return;
         }
         lv_dir_t dir = lv_indev_get_gesture_dir(lv_indev_get_act());
+#if HW_DISPLAY_NATIVE_LAYOUT
+        if (dir == LV_DIR_LEFT || dir == LV_DIR_RIGHT) {
+            // Tabs do not follow the finger on the big display (a full-screen
+            // redraw per scroll step is too slow); a swipe moves one page.
+            // LVGL delivers a gesture to one object only (the first ancestor
+            // without GESTURE_BUBBLE: the active screen), so this runs once.
+            UIManager* ui = static_cast<UIManager*>(lv_event_get_user_data(e));
+            if (ui && ui->state_machine->is_state(UIState::READY) && ui->ready_controller_) {
+                ui->ready_controller_->step_tab(dir == LV_DIR_LEFT ? 1 : -1);
+            }
+            return;
+        }
+#endif
         if (dir != LV_DIR_TOP && dir != LV_DIR_BOTTOM) {
             return;
         }

@@ -73,6 +73,9 @@
 #ifndef HW_DISPLAY_SUPPORTS_ORIENTATION
 #define HW_DISPLAY_SUPPORTS_ORIENTATION 0                                      // 1 = mounting orientation selectable at runtime (Menu → Display)
 #endif
+#ifndef HW_DISPLAY_NATIVE_LAYOUT
+#define HW_DISPLAY_NATIVE_LAYOUT 0                                             // 1 = UI sizes scale from the display size; 0 = fixed 280x456 layout
+#endif
 
 // Profiles shown on the ready screen. Every profile tab is built at boot from
 // internal RAM, before the FreeRTOS task stacks are allocated, so the board's

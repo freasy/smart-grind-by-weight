@@ -2,6 +2,7 @@
 #include "../../config/constants.h"
 #include <lvgl.h>
 #include <Arduino.h>
+#include "../ui_metrics.h"
 
 // Static instance
 BlockingOperationOverlay* BlockingOperationOverlay::g_instance = nullptr;
@@ -24,7 +25,7 @@ void BlockingOperationOverlay::init() {
     lv_obj_set_size(content, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     lv_obj_set_style_border_width(content, 0, 0);
     lv_obj_set_style_pad_all(content, 0, 0);
-    lv_obj_set_style_pad_gap(content, 5, 0);
+    lv_obj_set_style_pad_gap(content, UI_PX(5), 0);
     lv_obj_center(content);
 
     lv_obj_set_layout(content, LV_LAYOUT_FLEX);
@@ -33,13 +34,13 @@ void BlockingOperationOverlay::init() {
     
     // Create main label
     label = lv_label_create(content);
-    lv_obj_set_style_text_font(label, &lv_font_montserrat_32, 0);
+    lv_obj_set_style_text_font(label, UI_FONT(32), 0);
     lv_obj_set_style_text_color(label, lv_color_hex(THEME_COLOR_TEXT_PRIMARY), 0);
     lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
 
     lv_obj_t * wait_label = lv_label_create(content);
     lv_label_set_text(wait_label, "Please Wait...");
-    lv_obj_set_style_text_font(wait_label, &lv_font_montserrat_24, 0);
+    lv_obj_set_style_text_font(wait_label, UI_FONT(24), 0);
     lv_obj_set_style_text_color(wait_label, lv_color_hex(THEME_COLOR_TEXT_SECONDARY), 0);
     lv_obj_set_style_text_align(wait_label, LV_TEXT_ALIGN_CENTER, 0);
     
@@ -58,7 +59,7 @@ void BlockingOperationOverlay::show_and_execute(BlockingOperation op_type,
     const char* message = get_operation_message(op_type, custom_message);
     lv_label_set_text(label, message);
     lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(label, 240);
+    lv_obj_set_width(label, UI_PX(240));
     
     // Store callbacks
     completion_callback = completion_func;

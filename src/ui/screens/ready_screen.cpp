@@ -3,6 +3,7 @@
 #include "../../config/constants.h"
 #include "../../controllers/grind_mode_traits.h"
 #include "../ui_helpers.h"
+#include "../ui_metrics.h"
 
 namespace {
 constexpr int32_t kPageDotSizePx = 8;
@@ -38,6 +39,11 @@ void ReadyScreen::create() {
     lv_obj_align(tabview, LV_ALIGN_CENTER, 0, 0);
     lv_obj_add_flag(tabview, LV_OBJ_FLAG_SCROLL_CHAIN_VER);
     lv_obj_add_flag(tabview, LV_OBJ_FLAG_GESTURE_BUBBLE);
+#if HW_DISPLAY_NATIVE_LAYOUT
+    // Pages change in one step on a horizontal swipe (ReadyUIController::step_tab)
+    // instead of scrolling with the finger.
+    lv_obj_remove_flag(lv_tabview_get_content(tabview), LV_OBJ_FLAG_SCROLLABLE);
+#endif
 
     // Hide tab buttons for swipe-only interface
     lv_obj_t* tab_btns = lv_tabview_get_tab_bar(tabview);
@@ -50,11 +56,11 @@ void ReadyScreen::create() {
     // so swipes still reach the tabview underneath.
     page_dot_row = lv_obj_create(screen);
     lv_obj_set_size(page_dot_row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_align(page_dot_row, LV_ALIGN_BOTTOM_MID, 0, -kPageDotBottomMarginPx);
+    lv_obj_align(page_dot_row, LV_ALIGN_BOTTOM_MID, 0, -UI_PX(kPageDotBottomMarginPx));
     lv_obj_set_style_bg_opa(page_dot_row, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(page_dot_row, 0, 0);
     lv_obj_set_style_pad_all(page_dot_row, 0, 0);
-    lv_obj_set_style_pad_gap(page_dot_row, kPageDotGapPx, 0);
+    lv_obj_set_style_pad_gap(page_dot_row, UI_PX(kPageDotGapPx), 0);
     lv_obj_set_layout(page_dot_row, LV_LAYOUT_FLEX);
     lv_obj_set_flex_flow(page_dot_row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(page_dot_row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -119,12 +125,12 @@ void ReadyScreen::create_menu_page(lv_obj_t* parent) {
     lv_obj_set_layout(parent, LV_LAYOUT_FLEX);
     lv_obj_set_flex_flow(parent, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(parent, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_gap(parent, 20, 0);
+    lv_obj_set_style_pad_gap(parent, UI_PX(20), 0);
 
     // Info label
     lv_obj_t* info_label = lv_label_create(parent);
     lv_label_set_text(info_label, "MAIN\nMENU");
-    lv_obj_set_style_text_font(info_label, &lv_font_montserrat_32, 0);
+    lv_obj_set_style_text_font(info_label, UI_FONT(32), 0);
     lv_obj_set_style_text_color(info_label, lv_color_hex(THEME_COLOR_TEXT_PRIMARY), 0);
     lv_obj_set_style_text_align(info_label, LV_TEXT_ALIGN_CENTER, 0);
 }
@@ -138,7 +144,7 @@ void ReadyScreen::rebuild_page_dots() {
     const int dot_count = profile_count + 1;  // profiles + MENU
     for (int i = 0; i < dot_count; ++i) {
         lv_obj_t* dot = lv_obj_create(page_dot_row);
-        lv_obj_set_size(dot, kPageDotSizePx, kPageDotSizePx);
+        lv_obj_set_size(dot, UI_PX(kPageDotSizePx), UI_PX(kPageDotSizePx));
         lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
         lv_obj_set_style_border_width(dot, 0, 0);
         lv_obj_set_style_pad_all(dot, 0, 0);

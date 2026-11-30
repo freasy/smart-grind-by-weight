@@ -192,23 +192,24 @@ void RgbPanelDriver::wait_until_back_buffer_free() {
     }
 
     // The back buffer is off screen now: bring it up to date with the last frame.
-    copy_area_from_front(pending_sync);
+    // Copy back only what this frame does not redraw anyway (scrolling and
+    // screen changes redraw everything: no full-frame PSRAM copy then).
+    if (pending_area_count > 0) {
+        for (uint8_t i = 0; i < pending_area_count; ++i) {
+            if (!covered_by_next_frame(pending_areas[i])) {
+                copy_area_from_front(pending_areas[i]);
+            }
+        }
+    } else if (!covered_by_next_frame(pending_sync)) {
+        copy_area_from_front(pending_sync);
+    }
     pending_sync.valid = false;
+    pending_area_count = 0;
 }
 
 namespace {
-// Logical UI size and panel size, shortened for the mapping formulas below.
-constexpr int32_t kUiWidth = HW_DISPLAY_WIDTH_PX;      // 280
-constexpr int32_t kUiHeight = HW_DISPLAY_HEIGHT_PX;    // 456
 constexpr int32_t kPanelWidth = HW_PANEL_WIDTH_PX;     // 800
 constexpr int32_t kPanelHeight = HW_PANEL_HEIGHT_PX;   // 480
-// Top-left corner of the UI on the panel: landscape keeps it portrait-shaped,
-// portrait shows it turned as a kUiHeight x kUiWidth block.
-constexpr int32_t kLandscapeX = HW_DISPLAY_VIEWPORT_OFFSET_X_PX;  // 260
-constexpr int32_t kLandscapeY = HW_DISPLAY_VIEWPORT_OFFSET_Y_PX;  // 12
-constexpr int32_t kPortraitX = HW_DISPLAY_PORTRAIT_OFFSET_X_PX;   // 172
-constexpr int32_t kPortraitY = HW_DISPLAY_PORTRAIT_OFFSET_Y_PX;   // 100
-static_assert(kUiWidth <= kPanelHeight && kUiHeight <= kPanelWidth, "turned UI must fit the panel");
 static_assert(HW_RGB_BOUNCE_BUFFER_PX == 0 || (kPanelWidth * kPanelHeight) % HW_RGB_BOUNCE_BUFFER_PX == 0,
               "the framebuffer must be a whole number of bounce buffers (esp_lcd requirement)");
 
@@ -216,6 +217,14 @@ inline uint16_t convert_pixel(uint16_t pixel, bool big_endian) {
     return big_endian ? __builtin_bswap16(pixel) : pixel;
 }
 }  // namespace
+
+int32_t RgbPanelDriver::ui_width() const {
+    return display_orientation_is_portrait(orientation) ? kPanelHeight : kPanelWidth;
+}
+
+int32_t RgbPanelDriver::ui_height() const {
+    return display_orientation_is_portrait(orientation) ? kPanelWidth : kPanelHeight;
+}
 
 void RgbPanelDriver::set_orientation(DisplayOrientation new_orientation) {
     if (new_orientation == orientation) return;
@@ -225,14 +234,16 @@ void RgbPanelDriver::set_orientation(DisplayOrientation new_orientation) {
 
 void RgbPanelDriver::clear_back_buffer() {
     memset(frame_buffers[back_index], 0, kFrameBufferBytes);
+    coverage_complete = false;  // the whole panel changed: copy back the bounding box
     mark_dirty(0, 0, kPanelWidth, kPanelHeight);  // copy-back then blanks the other buffer too
 }
 
-// Mapping of a logical UI pixel (u, v) to the panel pixel (px, py):
-//   LANDSCAPE          px = LX + u                    py = LY + v
-//   LANDSCAPE_FLIPPED  px = W-1 - (LX + u)            py = H-1 - (LY + v)
-//   PORTRAIT           px = PX + (UI_H-1 - v)         py = PY + u
-//   PORTRAIT_FLIPPED   px = PX + v                    py = PY + (UI_W-1 - u)
+// Mapping of a logical UI pixel (u, v) to the panel pixel (px, py); the UI
+// covers the whole panel (W x H landscape, H x W portrait):
+//   LANDSCAPE          px = u            py = v
+//   LANDSCAPE_FLIPPED  px = W-1 - u      py = H-1 - v
+//   PORTRAIT           px = W-1 - v      py = u
+//   PORTRAIT_FLIPPED   px = v            py = H-1 - u
 // Portrait turns each block: source column c becomes a panel row.
 void RgbPanelDriver::write_ui_area(int32_t ui_x, int32_t ui_y, int32_t width, int32_t height,
                                    const uint16_t* pixels, bool big_endian) {
@@ -248,8 +259,8 @@ void RgbPanelDriver::write_ui_area(int32_t ui_x, int32_t ui_y, int32_t width, in
 
     switch (orientation) {
         case DisplayOrientation::LANDSCAPE: {
-            const int32_t x0 = kLandscapeX + ui_x;
-            const int32_t y0 = kLandscapeY + ui_y;
+            const int32_t x0 = ui_x;
+            const int32_t y0 = ui_y;
             for (int32_t row = 0; row < height; ++row) {
                 uint16_t* dst = back + static_cast<size_t>(y0 + row) * kPanelWidth + x0;
                 const uint16_t* src = pixels + static_cast<size_t>(row) * width;
@@ -264,8 +275,8 @@ void RgbPanelDriver::write_ui_area(int32_t ui_x, int32_t ui_y, int32_t width, in
         }
         case DisplayOrientation::LANDSCAPE_FLIPPED: {
             // Point-mirrored: mirrored rectangle, rows and pixels in reverse order.
-            const int32_t x0 = kPanelWidth - (kLandscapeX + ui_x) - width;
-            const int32_t y0 = kPanelHeight - (kLandscapeY + ui_y) - height;
+            const int32_t x0 = kPanelWidth - ui_x - width;
+            const int32_t y0 = kPanelHeight - ui_y - height;
             for (int32_t row = 0; row < height; ++row) {
                 uint16_t* dst = back + static_cast<size_t>(y0 + (height - 1 - row)) * kPanelWidth + x0;
                 const uint16_t* src = pixels + static_cast<size_t>(row) * width;
@@ -277,9 +288,9 @@ void RgbPanelDriver::write_ui_area(int32_t ui_x, int32_t ui_y, int32_t width, in
             break;
         }
         case DisplayOrientation::PORTRAIT: {
-            // Panel row (PY + ui_x + c) holds source column c, bottom source row first.
-            const int32_t x0 = kPortraitX + (kUiHeight - ui_y - height);
-            const int32_t y0 = kPortraitY + ui_x;
+            // Panel row (ui_x + c) holds source column c, bottom source row first.
+            const int32_t x0 = kPanelWidth - ui_y - height;
+            const int32_t y0 = ui_x;
             for (int32_t col = 0; col < width; ++col) {
                 uint16_t* dst = back + static_cast<size_t>(y0 + col) * kPanelWidth + x0;
                 for (int32_t k = 0; k < height; ++k) {
@@ -290,9 +301,9 @@ void RgbPanelDriver::write_ui_area(int32_t ui_x, int32_t ui_y, int32_t width, in
             break;
         }
         case DisplayOrientation::PORTRAIT_FLIPPED: {
-            // Panel row (PY + UI_W-1 - (ui_x + c)) holds source column c, top source row first.
-            const int32_t x0 = kPortraitX + ui_y;
-            const int32_t y0 = kPortraitY + (kUiWidth - ui_x - width);
+            // Panel row (H-1 - (ui_x + c)) holds source column c, top source row first.
+            const int32_t x0 = ui_y;
+            const int32_t y0 = kPanelHeight - ui_x - width;
             for (int32_t col = 0; col < width; ++col) {
                 uint16_t* dst = back + static_cast<size_t>(y0 + (width - 1 - col)) * kPanelWidth + x0;
                 for (int32_t k = 0; k < height; ++k) {
@@ -306,27 +317,28 @@ void RgbPanelDriver::write_ui_area(int32_t ui_x, int32_t ui_y, int32_t width, in
 }
 
 bool RgbPanelDriver::ui_point_from_panel(int32_t panel_x, int32_t panel_y, int32_t* ui_x, int32_t* ui_y) const {
+    if (panel_x < 0 || panel_x >= kPanelWidth || panel_y < 0 || panel_y >= kPanelHeight) return false;
+
     int32_t u = 0;
     int32_t v = 0;
     switch (orientation) {
         case DisplayOrientation::LANDSCAPE:
-            u = panel_x - kLandscapeX;
-            v = panel_y - kLandscapeY;
+            u = panel_x;
+            v = panel_y;
             break;
         case DisplayOrientation::LANDSCAPE_FLIPPED:
-            u = (kPanelWidth - 1 - panel_x) - kLandscapeX;
-            v = (kPanelHeight - 1 - panel_y) - kLandscapeY;
+            u = kPanelWidth - 1 - panel_x;
+            v = kPanelHeight - 1 - panel_y;
             break;
         case DisplayOrientation::PORTRAIT:
-            u = panel_y - kPortraitY;
-            v = kUiHeight - 1 - (panel_x - kPortraitX);
+            u = panel_y;
+            v = kPanelWidth - 1 - panel_x;
             break;
         case DisplayOrientation::PORTRAIT_FLIPPED:
-            u = kUiWidth - 1 - (panel_y - kPortraitY);
-            v = panel_x - kPortraitX;
+            u = kPanelHeight - 1 - panel_y;
+            v = panel_x;
             break;
     }
-    if (u < 0 || u >= kUiWidth || v < 0 || v >= kUiHeight) return false;
     *ui_x = u;
     *ui_y = v;
     return true;
@@ -345,6 +357,15 @@ void RgbPanelDriver::present() {
 
     presented_at_vsync = vsync_count;
     presented_at_switch = frame_switch_count;
+    // What this frame redrew is what the next frame must copy back: the exact
+    // areas when all were tracked, otherwise the bounding box (pending_sync).
+    pending_area_count = 0;
+    if (coverage_complete) {
+        for (uint8_t i = 0; i < coverage_count; ++i) pending_areas[i] = coverage[i];
+        pending_area_count = coverage_count;
+    }
+    coverage_count = 0;  // invalidations from now on belong to the next frame
+    coverage_complete = true;
     pending_sync = dirty;
     dirty.valid = false;
     back_index ^= 1;
@@ -361,6 +382,41 @@ void RgbPanelDriver::mark_dirty(int32_t x, int32_t y, int32_t width, int32_t hei
     dirty.y1 = std::min(dirty.y1, y);
     dirty.x2 = std::max(dirty.x2, x2);
     dirty.y2 = std::max(dirty.y2, y2);
+}
+
+RgbPanelDriver::DirtyArea RgbPanelDriver::panel_area_from_ui(int32_t x1, int32_t y1, int32_t x2, int32_t y2) const {
+    // Same transforms as write_ui_area(), applied to the rectangle corners.
+    switch (orientation) {
+        case DisplayOrientation::LANDSCAPE:
+            return {x1, y1, x2, y2, true};
+        case DisplayOrientation::LANDSCAPE_FLIPPED:
+            return {kPanelWidth - 1 - x2, kPanelHeight - 1 - y2, kPanelWidth - 1 - x1, kPanelHeight - 1 - y1, true};
+        case DisplayOrientation::PORTRAIT:
+            return {kPanelWidth - 1 - y2, x1, kPanelWidth - 1 - y1, x2, true};
+        case DisplayOrientation::PORTRAIT_FLIPPED:
+            return {y1, kPanelHeight - 1 - x2, y2, kPanelHeight - 1 - x1, true};
+    }
+    return {0, 0, 0, 0, false};
+}
+
+void RgbPanelDriver::add_upcoming_coverage(int32_t ui_x1, int32_t ui_y1, int32_t ui_x2, int32_t ui_y2) {
+    if (coverage_count >= kMaxCoverageAreas) {
+        coverage_complete = false;  // not tracked: copy back the bounding box (safe)
+        return;
+    }
+    coverage[coverage_count++] = panel_area_from_ui(ui_x1, ui_y1, ui_x2, ui_y2);
+}
+
+bool RgbPanelDriver::covered_by_next_frame(const DirtyArea& area) const {
+    // Only a single redrawn area that contains the whole region counts: the
+    // bounding box of several areas would include pixels nobody redraws.
+    for (uint8_t i = 0; i < coverage_count; ++i) {
+        const DirtyArea& c = coverage[i];
+        if (area.x1 >= c.x1 && area.y1 >= c.y1 && area.x2 <= c.x2 && area.y2 <= c.y2) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void RgbPanelDriver::copy_area_from_front(const DirtyArea& area) {

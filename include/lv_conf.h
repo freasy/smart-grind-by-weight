@@ -599,7 +599,11 @@
 #define LV_FONT_MONTSERRAT_34 0
 #define LV_FONT_MONTSERRAT_36 1
 #define LV_FONT_MONTSERRAT_38 0
+#if defined(HW_BOARD_GUITION_JC8048W550)    /* native-resolution UI (src/ui/ui_metrics.cpp) */
+#define LV_FONT_MONTSERRAT_40 1
+#else
 #define LV_FONT_MONTSERRAT_40 0
+#endif
 #define LV_FONT_MONTSERRAT_42 0
 #define LV_FONT_MONTSERRAT_44 0
 #define LV_FONT_MONTSERRAT_46 0
@@ -632,7 +636,15 @@
     /* LV_FONT_DECLARE(lv_font_montserrat_54) */ \
     LV_FONT_DECLARE(lv_font_montserrat_56) \
     /* LV_FONT_DECLARE(lv_font_montserrat_58) */ \
-    LV_FONT_DECLARE(lv_font_montserrat_60)
+    LV_FONT_DECLARE(lv_font_montserrat_60) \
+    LV_FONT_DECLARE(lv_font_montserrat_96_digits)
+
+/* 96 px digits-only font (" %+,-.0-9:gkms") for big numbers on the native-resolution UI */
+#if defined(HW_BOARD_GUITION_JC8048W550)
+#define LV_FONT_MONTSERRAT_96_DIGITS 1
+#else
+#define LV_FONT_MONTSERRAT_96_DIGITS 0
+#endif
 
 /** Always set a default font */
 #define LV_FONT_DEFAULT &lv_font_montserrat_14

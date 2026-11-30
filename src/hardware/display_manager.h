@@ -47,8 +47,11 @@ public:
     bool is_initialized() const { return initialized; }
     TouchDriver* get_touch_driver() { return &touch_driver; }
 #if HW_DISPLAY_SUPPORTS_ORIENTATION
-    // Turns drawing and touch for the panel's mounting; redraws at once.
-    void set_orientation(DisplayOrientation orientation);
+    // Turns drawing and touch for the panel's mounting and redraws at once.
+    // Returns false (nothing changed) when the new orientation has the other
+    // axis: the UI layout depends on it, so that change needs a restart.
+    bool set_orientation(DisplayOrientation orientation);
+    bool orientation_change_needs_restart(DisplayOrientation orientation) const;
     DisplayOrientation get_orientation() const;
 #endif
 

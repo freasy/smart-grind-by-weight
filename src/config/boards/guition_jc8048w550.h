@@ -9,8 +9,9 @@
 // Do not include this file directly: it is pulled in by hardware.h, which is
 // reached through constants.h.
 //
-// The UI keeps the 280x456 logical resolution of the Waveshare AMOLED and is
-// drawn centered on the 800x480 panel (black bars around it).
+// The UI renders at the panel's native resolution: 800x480 when the panel is
+// mounted lying (landscape), 480x800 when standing (portrait). Layout sizes
+// scale from the display size (src/ui/ui_metrics.h).
 
 //------------------------------------------------------------------------------
 // PANEL AND UI VIEWPORT
@@ -18,18 +19,13 @@
 #define HW_PANEL_WIDTH_PX 800                                                  // Physical panel width
 #define HW_PANEL_HEIGHT_PX 480                                                 // Physical panel height
 
-#define HW_DISPLAY_WIDTH_PX 280                                                // Logical UI width (same as Waveshare)
-#define HW_DISPLAY_HEIGHT_PX 456                                               // Logical UI height (same as Waveshare)
-#define HW_DISPLAY_VIEWPORT_OFFSET_X_PX ((HW_PANEL_WIDTH_PX - HW_DISPLAY_WIDTH_PX) / 2)   // 260 px left/right bars
-#define HW_DISPLAY_VIEWPORT_OFFSET_Y_PX ((HW_PANEL_HEIGHT_PX - HW_DISPLAY_HEIGHT_PX) / 2) // 12 px top/bottom bars
 #define HW_DISPLAY_MINIMAL_BRIGHTNESS_PERCENT 15                               // Minimum brightness percentage (to avoid too dim to see)
 #define HW_DISPLAY_SUPPORTS_ORIENTATION 1                                      // Landscape/portrait (+180°) selectable in Menu → Display
 #ifndef HW_MAX_PROFILES
 #define HW_MAX_PROFILES 8                                                      // LVGL objects live in PSRAM here, so all stored profiles fit as tabs
 #endif
-// Portrait mounting: the UI is turned 90° and shown as a 456x280 block
-#define HW_DISPLAY_PORTRAIT_OFFSET_X_PX ((HW_PANEL_WIDTH_PX - HW_DISPLAY_HEIGHT_PX) / 2)  // 172 px left/right bars
-#define HW_DISPLAY_PORTRAIT_OFFSET_Y_PX ((HW_PANEL_HEIGHT_PX - HW_DISPLAY_WIDTH_PX) / 2)  // 100 px top/bottom bars
+#define HW_DISPLAY_NATIVE_LAYOUT 1                                             // UI laid out for the panel size (src/ui/ui_metrics.h)
+#define HW_DISPLAY_DRAW_BUFFER_BYTES (280 * 40 * 2)                            // LVGL draw buffer in internal RAM (as before: 40 rows of the old 280 px UI); rows = bytes / (2 x width)
 
 //------------------------------------------------------------------------------
 // RGB PARALLEL PANEL (ST7262)

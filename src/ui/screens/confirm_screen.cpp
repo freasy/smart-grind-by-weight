@@ -1,6 +1,7 @@
 #include "confirm_screen.h"
 #include <Arduino.h>
 #include "../ui_helpers.h"
+#include "../ui_metrics.h"
 
 void ConfirmScreen::create() {
     screen = lv_obj_create(lv_scr_act());
@@ -8,9 +9,9 @@ void ConfirmScreen::create() {
     lv_obj_align(screen, LV_ALIGN_TOP_MID, 0, 0);
     lv_obj_set_style_bg_opa(screen, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(screen, 0, 0);
-    lv_obj_set_style_pad_ver(screen, 6, 0);
+    lv_obj_set_style_pad_ver(screen, UI_PX(6), 0);
     lv_obj_set_style_pad_hor(screen, 0, 0);
-    lv_obj_set_style_pad_gap(screen, 5, 0);
+    lv_obj_set_style_pad_gap(screen, UI_PX(5), 0);
     
     // Set up flex layout (column)
     lv_obj_set_layout(screen, LV_LAYOUT_FLEX);
@@ -19,7 +20,7 @@ void ConfirmScreen::create() {
     
     // Title label
     title_label = lv_label_create(screen);
-    lv_obj_set_style_text_font(title_label, &lv_font_montserrat_36, 0);
+    lv_obj_set_style_text_font(title_label, UI_FONT(36), 0);
     lv_obj_set_style_text_align(title_label, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_width(title_label, LV_PCT(100));
     // Title takes only the space it needs
@@ -40,7 +41,7 @@ void ConfirmScreen::create() {
 
     // Create the actual message label inside the container
     message_label = lv_label_create(message_container);
-    lv_obj_set_style_text_font(message_label, &lv_font_montserrat_24, 0);
+    lv_obj_set_style_text_font(message_label, UI_FONT(24), 0);
     lv_obj_set_style_text_color(message_label, lv_color_hex(THEME_COLOR_TEXT_PRIMARY), 0);
     lv_obj_set_style_text_align(message_label, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_width(message_label, LV_PCT(100));

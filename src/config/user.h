@@ -10,24 +10,28 @@
 //------------------------------------------------------------------------------
 // COFFEE PROFILES
 //------------------------------------------------------------------------------
-#define USER_PROFILE_COUNT 3                                                   // Number of coffee profiles available
-#define USER_PROFILE_NAME_MAX_LENGTH 8                                         // Maximum characters in profile name
+#define USER_PROFILE_MAX_COUNT 8                                               // Maximum number of profiles the user can create
+#define USER_PROFILE_NAME_MAX_CHARS 10                                         // Maximum visible characters in a profile name
+#define USER_PROFILE_NAME_MAX_LENGTH (USER_PROFILE_NAME_MAX_CHARS + 1)         // Name buffer size including the terminating NUL
+#define USER_DEFAULT_PROFILE_INDEX 1                                           // Profile selected on a fresh device (DOUBLE)
 
-// Default target weights for each profile
+// Factory default profiles (also used to migrate the legacy 3-slot layout)
 #define USER_SINGLE_ESPRESSO_WEIGHT_G 9.0f                                     // Single espresso default weight
 #define USER_DOUBLE_ESPRESSO_WEIGHT_G 18.0f                                    // Double espresso default weight  
 #define USER_CUSTOM_PROFILE_WEIGHT_G 21.5f                                     // Custom profile default weight
+#define USER_MOKA4_PROFILE_WEIGHT_G 21.2f                                      // Moka pot (4 cups) default weight
 
 #define USER_SINGLE_ESPRESSO_TIME_S 5.0f                                       // Single espresso default grind time
 #define USER_DOUBLE_ESPRESSO_TIME_S 10.0f                                      // Double espresso default grind time
 #define USER_CUSTOM_PROFILE_TIME_S 12.0f                                       // Custom profile default grind time
+#define USER_MOKA4_PROFILE_TIME_S 32.0f                                        // Moka pot (4 cups) default grind time
 
 // Weight limits
 #define USER_MIN_TARGET_WEIGHT_G 5.0f                                          // Minimum allowed target weight
 #define USER_MAX_TARGET_WEIGHT_G 1000.0f                                        // Maximum allowed target weight
 
 #define USER_MIN_TARGET_TIME_S 0.5f                                            // Minimum allowed target time
-#define USER_MAX_TARGET_TIME_S 25.0f                                           // Maximum allowed target time
+#define USER_MAX_TARGET_TIME_S 60.0f                                           // Maximum allowed target time (keep below GRIND_TIMEOUT_SEC)
 
 //------------------------------------------------------------------------------
 // WEIGHT/TIME ADJUSTMENTS

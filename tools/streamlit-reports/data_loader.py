@@ -13,8 +13,16 @@ class GrindDataLoader:
             # Check for environment variable first, then fall back to default
             db_path = os.environ.get('GRIND_DB_PATH', '../database/grinder_data.db')
         self.db_path = db_path
-        self.profile_map = {0: "SINGLE", 1: "DOUBLE", 2: "CUSTOM"}
+        # Stable ids of the factory profiles; device-created profiles get new ids
+        self.profile_map = {0: "SINGLE", 1: "DOUBLE", 2: "CUSTOM", 3: "MOKA 4"}
     
+    def _profile_name(self, profile_id) -> str:
+        """Readable name for a logged profile id; unknown ids stay visible as 'Profile <id>'."""
+        if pd.isna(profile_id):
+            return "UNKNOWN"
+        profile_id = int(profile_id)
+        return self.profile_map.get(profile_id, f"Profile {profile_id}")
+
     def _get_connection(self):
         """Get database connection"""
         if not os.path.exists(self.db_path):
@@ -25,7 +33,7 @@ class GrindDataLoader:
         """Load all grind sessions"""
         with self._get_connection() as conn:
             sessions = pd.read_sql_query("SELECT * FROM grind_sessions", conn)
-            sessions['profile_name'] = sessions['profile_id'].map(self.profile_map)
+            sessions['profile_name'] = sessions['profile_id'].apply(self._profile_name)
             # Convert timestamp column - handle both session_timestamp and timestamp
             if 'session_timestamp' in sessions.columns:
                 sessions['timestamp'] = pd.to_datetime(sessions['session_timestamp'], unit='s')

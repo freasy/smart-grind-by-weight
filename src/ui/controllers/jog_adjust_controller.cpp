@@ -68,9 +68,9 @@ void JogAdjustController::handle_timer(lv_timer_t* timer) {
 
     for (int i = 0; i < multiplier; ++i) {
         if (ui_manager_->state_machine->is_state(UIState::EDIT)) {
-            const auto& traits = get_grind_mode_traits(ui_manager_->current_mode);
+            const auto& traits = get_grind_mode_traits(ui_manager_->edit_mode);
             ui_manager_->edit_target = clamp_profile_target(*ui_manager_->profile_controller,
-                                                            ui_manager_->current_mode,
+                                                            ui_manager_->edit_mode,
                                                             ui_manager_->edit_target + ui_manager_->jog_direction * traits.fine_increment);
         } else if (ui_manager_->state_machine->is_state(UIState::CALIBRATION)) {
             float cal_weight = ui_manager_->calibration_screen.get_calibration_weight();

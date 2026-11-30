@@ -204,7 +204,7 @@ void MenuUIController::handle_autotune() {
 
 void MenuUIController::handle_back() {
     if (!ui_manager_) return;
-    ui_manager_->set_current_tab(3);
+    ui_manager_->set_current_tab(ui_manager_->menu_tab_index());
     ui_manager_->switch_to_state(UIState::READY);
 }
 
@@ -628,7 +628,7 @@ void MenuUIController::run_motor_test() {
 
 void MenuUIController::return_to_menu() {
     if (!ui_manager_) return;
-    ui_manager_->set_current_tab(3);
+    ui_manager_->set_current_tab(ui_manager_->menu_tab_index());
     ui_manager_->switch_to_state(UIState::MENU);
 }
 

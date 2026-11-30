@@ -5,6 +5,7 @@
 #include "../../controllers/grind_controller.h"
 #include "../../system/diagnostics_controller.h"
 #include "../ui_helpers.h"
+#include "profile_editor_pages.h"
 
 class GrindingScreen;  // Forward declaration
 
@@ -88,6 +89,9 @@ private:
     lv_obj_t* diag_info_label;
     lv_obj_t* diag_reset_button;
 
+    // Profiles sub-pages (Settings → Profiles)
+    ProfileEditorPages profile_pages;
+
     // Common elements
     bool visible;
     bool scale_active;
@@ -124,6 +128,7 @@ public:
     bool is_visible() const { return visible; }
     lv_obj_t* get_screen() const { return screen; }
     lv_obj_t* get_tabview() const { return menu; }
+    ProfileEditorPages& get_profile_pages() { return profile_pages; }
     lv_obj_t* get_diagnostics_page() const { return diagnostics_page; }
     lv_obj_t* get_cal_button() const { return cal_button; }
     lv_obj_t* get_purge_button() const { return purge_button; }

@@ -147,6 +147,8 @@ void MenuScreen::create_menu_ui() {
     diagnostics_page = lv_menu_page_create(menu, "Diagnostics");
     create_diagnostics_page(diagnostics_page);
 
+    profile_pages.create(menu);
+
     // Create menu items grouped with separators
     create_separator(main_page, "Tools");
     scale_item = create_menu_item(main_page, "Scale");
@@ -176,6 +178,9 @@ void MenuScreen::create_menu_ui() {
     }
 
     create_separator(main_page, "Settings");
+    lv_obj_t* profiles_item = create_menu_item(main_page, "Profiles");
+    lv_menu_set_load_page_event(menu, profiles_item, profile_pages.get_list_page());
+
     lv_obj_t* bluetooth_item = create_menu_item(main_page, "Bluetooth");
     lv_menu_set_load_page_event(menu, bluetooth_item, bluetooth_page);
 

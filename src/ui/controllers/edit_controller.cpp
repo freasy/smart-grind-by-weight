@@ -68,12 +68,13 @@ void EditUIController::handle_save() {
         return;
     }
 
-    update_current_profile_target(*ui_manager_->profile_controller, ui_manager_->current_mode, ui_manager_->edit_target);
-    ui_manager_->profile_controller->save_profiles();
+    // set_profile_target() persists the value
+    set_profile_target(*ui_manager_->profile_controller, ui_manager_->edit_mode,
+                       ui_manager_->edit_profile_index, ui_manager_->edit_target);
     if (ui_manager_->ready_controller_) {
         ui_manager_->ready_controller_->refresh_profiles();
     }
-    ui_manager_->switch_to_state(UIState::READY);
+    ui_manager_->switch_to_state(ui_manager_->edit_return_state);
 }
 
 void EditUIController::handle_cancel() {
@@ -82,9 +83,8 @@ void EditUIController::handle_cancel() {
     }
 
     ui_manager_->edit_target = ui_manager_->original_target;
-    ui_manager_->edit_screen.set_mode(ui_manager_->current_mode);
     update_display();
-    ui_manager_->switch_to_state(UIState::READY);
+    ui_manager_->switch_to_state(ui_manager_->edit_return_state);
 }
 
 void EditUIController::handle_plus(lv_event_code_t code) {
@@ -93,8 +93,8 @@ void EditUIController::handle_plus(lv_event_code_t code) {
     }
 
     if (code == LV_EVENT_CLICKED) {
-        const auto& traits = get_grind_mode_traits(ui_manager_->current_mode);
-        ui_manager_->edit_target = clamp_profile_target(*ui_manager_->profile_controller, ui_manager_->current_mode,
+        const auto& traits = get_grind_mode_traits(ui_manager_->edit_mode);
+        ui_manager_->edit_target = clamp_profile_target(*ui_manager_->profile_controller, ui_manager_->edit_mode,
                                                         ui_manager_->edit_target + traits.fine_increment);
         update_display();
     } else if (code == LV_EVENT_LONG_PRESSED) {
@@ -114,8 +114,8 @@ void EditUIController::handle_minus(lv_event_code_t code) {
     }
 
     if (code == LV_EVENT_CLICKED) {
-        const auto& traits = get_grind_mode_traits(ui_manager_->current_mode);
-        ui_manager_->edit_target = clamp_profile_target(*ui_manager_->profile_controller, ui_manager_->current_mode,
+        const auto& traits = get_grind_mode_traits(ui_manager_->edit_mode);
+        ui_manager_->edit_target = clamp_profile_target(*ui_manager_->profile_controller, ui_manager_->edit_mode,
                                                         ui_manager_->edit_target - traits.fine_increment);
         update_display();
     } else if (code == LV_EVENT_LONG_PRESSED) {
@@ -134,6 +134,6 @@ void EditUIController::update_display() {
         return;
     }
 
-    ui_manager_->edit_screen.set_mode(ui_manager_->current_mode);
+    ui_manager_->edit_screen.set_mode(ui_manager_->edit_mode);
     ui_manager_->edit_screen.update_target(ui_manager_->edit_target);
 }

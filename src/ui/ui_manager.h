@@ -26,6 +26,7 @@
 #include "controllers/ready_controller.h"
 #include "controllers/screen_timeout_controller.h"
 #include "controllers/menu_controller.h"
+#include "controllers/profile_editor_controller.h"
 #include "controllers/status_indicator_controller.h"
 #include "../system/state_machine.h"
 #include "../system/diagnostics_controller.h"
@@ -61,6 +62,7 @@ class UIManager {
     friend class OtaDataExportController;
     friend class ScreenTimeoutController;
     friend class JogAdjustController;
+    friend class ProfileEditorController;
     
 private:
     HardwareManager* hardware_manager;
@@ -73,6 +75,10 @@ private:
 
     float edit_target;
     float original_target;
+    // What the EDIT screen is editing and where it returns to
+    int edit_profile_index;
+    GrindMode edit_mode;
+    UIState edit_return_state;
     float calibration_weight;
     int current_tab;
     GrindMode current_mode;
@@ -89,6 +95,7 @@ private:
     std::unique_ptr<EditUIController> edit_controller_;
     std::unique_ptr<GrindingUIController> grinding_controller_;
     std::unique_ptr<MenuUIController> menu_controller_;
+    std::unique_ptr<ProfileEditorController> profile_editor_controller_;
     std::unique_ptr<StatusIndicatorController> status_indicator_controller_;
     std::unique_ptr<CalibrationUIController> calibration_controller_;
     std::unique_ptr<AutoTuneUIController> autotune_controller_;
@@ -131,7 +138,13 @@ public:
     GrindController* get_grind_controller() { return grind_controller; }
     OtaDataExportController* get_ota_data_export_controller() { return ota_data_export_controller_.get(); }
     void set_current_tab(int tab) { current_tab = tab; }
+    // The MENU tab follows the profile tabs, so its index equals the profile count.
+    int menu_tab_index() const { return profile_controller ? profile_controller->get_profile_count() : 0; }
+    bool is_menu_tab_active() const { return current_tab >= menu_tab_index(); }
     
+    // Opens the EDIT screen for one profile's weight or time target.
+    void begin_profile_edit(int profile_index, GrindMode mode, UIState return_state);
+
     void set_background_active(bool active);
     void refresh_auto_action_settings();
     

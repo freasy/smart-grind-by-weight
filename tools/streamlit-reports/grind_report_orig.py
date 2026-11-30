@@ -11,7 +11,17 @@ from circular_buffer_math import calculate_95th_percentile_series
 # --- Configuration ---
 DB_FILE = os.environ.get('GRIND_DB_PATH', '../database/grinder_data.db')
 TOLERANCE_G = 0.03  # Actual grind accuracy tolerance
-PROFILE_MAP = {0: "SINGLE", 1: "DOUBLE", 2: "CUSTOM"}
+# Stable profile ids of the factory profiles. Profiles created on the device get
+# new ids; the device's BLE "info" output lists every id with its name.
+PROFILE_MAP = {0: "SINGLE", 1: "DOUBLE", 2: "CUSTOM", 3: "MOKA 4"}
+
+
+def profile_name(profile_id):
+    """Readable name for a logged profile id; unknown ids stay visible as 'Profile <id>'."""
+    if pd.isna(profile_id):
+        return "UNKNOWN"
+    profile_id = int(profile_id)
+    return PROFILE_MAP.get(profile_id, f"Profile {profile_id}")
 MODE_MAP = {0: "WEIGHT", 1: "TIME"}
 TERMINATION_REASON_MAP = {
     0: "COMPLETE",
@@ -359,7 +369,7 @@ sessions_df['termination_reason_name'] = sessions_df['termination_reason'].map(T
 sessions_df['error_grams'] = sessions_df['final_weight'] - sessions_df['target_weight']
 sessions_df.loc[sessions_df['mode_name'] != 'WEIGHT', 'error_grams'] = 0.0
 
-sessions_df['profile_name'] = sessions_df['profile_id'].map(PROFILE_MAP)
+sessions_df['profile_name'] = sessions_df['profile_id'].apply(profile_name)
 
 mode_filter_options = ["All", "Weight", "Time"]
 mode_filter = st.sidebar.selectbox("Grind mode", mode_filter_options, index=0)
@@ -956,7 +966,7 @@ else: # Multi-Session Analysis
     st.sidebar.header("Session Filters")
     profile_options = ["All"] + list(sessions_df['profile_name'].dropna().unique())
     selected_profile = st.sidebar.selectbox("Filter by Profile", profile_options,
-                                           help="Filter sessions by grind profile: SINGLE (18g), DOUBLE (36g), CUSTOM (user-defined). Profile ID stored in grind_sessions table.")
+                                           help="Filter sessions by grind profile. Factory profiles: SINGLE, DOUBLE, CUSTOM, MOKA 4; profiles created on the device show as 'Profile <id>'. Profile ID stored in grind_sessions table.")
     
     if selected_profile != "All":
         filtered_sessions = sessions_df[sessions_df['profile_name'] == selected_profile]

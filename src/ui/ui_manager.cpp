@@ -25,6 +25,9 @@ void UIManager::init(HardwareManager* hw_mgr, StateMachine* sm,
     
     edit_target = 0.0f;
     original_target = 0.0f;
+    edit_profile_index = profile_controller->get_current_profile();
+    edit_mode = profile_controller->get_grind_mode();
+    edit_return_state = UIState::READY;
     calibration_weight = USER_CALIBRATION_REFERENCE_WEIGHT_G;
     current_tab = profile_controller->get_current_profile();
     current_mode = profile_controller->get_grind_mode();
@@ -95,7 +98,7 @@ void UIManager::create_ui() {
     ota_update_failed_screen.create();
     
     if (ready_controller_) {
-        ready_controller_->refresh_profiles();
+        ready_controller_->rebuild_profiles();
     }
 
     if (grinding_controller_) {
@@ -214,8 +217,8 @@ void UIManager::switch_to_state(UIState new_state) {
 
         case UIState::EDIT:
             edit_screen.show();
-            edit_screen.update_profile_name(profile_controller->get_current_name());
-            edit_screen.set_mode(current_mode);
+            edit_screen.update_profile_name(profile_controller->get_profile_name(edit_profile_index));
+            edit_screen.set_mode(edit_mode);
             edit_screen.update_target(edit_target);
             break;
 
@@ -234,6 +237,9 @@ void UIManager::switch_to_state(UIState new_state) {
 
         case UIState::MENU:
             menu_screen.show();
+            if (profile_editor_controller_) {
+                profile_editor_controller_->refresh_visible_page();
+            }
             break;
 
         case UIState::CALIBRATION: {
@@ -300,6 +306,22 @@ void UIManager::switch_to_state(UIState new_state) {
     }
 }
 
+void UIManager::begin_profile_edit(int profile_index, GrindMode mode, UIState return_state) {
+    if (!profile_controller || profile_index < 0 || profile_index >= profile_controller->get_profile_count()) {
+        return;
+    }
+
+    edit_profile_index = profile_index;
+    edit_mode = mode;
+    edit_return_state = return_state;
+    original_target = get_profile_target(*profile_controller, mode, profile_index);
+    edit_target = original_target;
+    if (edit_controller_) {
+        edit_controller_->update_display();
+    }
+    switch_to_state(UIState::EDIT);
+}
+
 void UIManager::show_confirmation(const char* title, const char* message, 
                                  const char* confirm_text, lv_color_t confirm_color,
                                  std::function<void()> on_confirm,
@@ -316,6 +338,7 @@ void UIManager::init_controllers() {
     edit_controller_ = std::make_unique<EditUIController>(this);
     grinding_controller_ = std::make_unique<GrindingUIController>(this);
     menu_controller_ = std::make_unique<MenuUIController>(this);
+    profile_editor_controller_ = std::make_unique<ProfileEditorController>(this);
     status_indicator_controller_ = std::make_unique<StatusIndicatorController>(this);
     calibration_controller_ = std::make_unique<CalibrationUIController>(this);
     autotune_controller_ = std::make_unique<AutoTuneUIController>(this);
@@ -337,6 +360,7 @@ void UIManager::register_controller_events() {
     if (edit_controller_) edit_controller_->register_events();
     if (grinding_controller_) grinding_controller_->register_events();
     if (menu_controller_) menu_controller_->register_events();
+    if (profile_editor_controller_) profile_editor_controller_->register_events();
     if (calibration_controller_) calibration_controller_->register_events();
     if (autotune_controller_) autotune_controller_->register_events();
     if (confirm_controller_) confirm_controller_->register_events();
@@ -396,7 +420,7 @@ void UIManager::update_auto_actions() {
 
     const uint32_t now = millis();
     const bool grinder_active = (grind_controller && grind_controller->is_active());
-    const bool on_ready_tab = state_machine->is_state(UIState::READY) && current_tab < 3;
+    const bool on_ready_tab = state_machine->is_state(UIState::READY) && !is_menu_tab_active();
 
     if (auto_actions_.auto_start_enabled && on_ready_tab && !grinder_active && grinding_controller_) {
         auto* filter = sensor->get_raw_filter();

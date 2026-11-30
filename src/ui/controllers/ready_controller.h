@@ -12,6 +12,9 @@ public:
 
     void register_events();
     void update();
+    // Recreates the profile tabs from the profile list (names, count, values).
+    void rebuild_profiles();
+    // Updates the displayed targets only.
     void refresh_profiles();
     void handle_tab_change(int tab);
     void handle_profile_long_press();

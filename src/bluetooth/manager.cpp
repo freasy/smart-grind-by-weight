@@ -17,6 +17,7 @@
 #include "../hardware/hardware_manager.h"
 #include "../hardware/WeightSensor.h"
 #include "../controllers/grind_controller.h"
+#include "../controllers/profile_controller.h"
 
 BluetoothManager::BluetoothManager()
     : ble_server(nullptr)
@@ -1178,27 +1179,31 @@ void BluetoothManager::generate_diagnostic_report() {
         send_chunk(buf);
     }
 
-    // Section 4: Profiles (requires access to hardware manager's preferences)
-    // This will be populated at runtime - for now show defaults
-    snprintf(buf, sizeof(buf),
-        "[COMPILE-TIME PARAMETERS - PROFILES]\n"
-        "  USER_PROFILE_COUNT: %d\n"
-        "  USER_SINGLE_ESPRESSO_WEIGHT_G: %.1f\n"
-        "  USER_DOUBLE_ESPRESSO_WEIGHT_G: %.1f\n"
-        "  USER_CUSTOM_PROFILE_WEIGHT_G: %.1f\n"
-        "  USER_SINGLE_ESPRESSO_TIME_S: %.1f\n"
-        "  USER_DOUBLE_ESPRESSO_TIME_S: %.1f\n"
-        "  USER_CUSTOM_PROFILE_TIME_S: %.1f\n"
-        "\n",
-        USER_PROFILE_COUNT,
-        USER_SINGLE_ESPRESSO_WEIGHT_G,
-        USER_DOUBLE_ESPRESSO_WEIGHT_G,
-        USER_CUSTOM_PROFILE_WEIGHT_G,
-        USER_SINGLE_ESPRESSO_TIME_S,
-        USER_DOUBLE_ESPRESSO_TIME_S,
-        USER_CUSTOM_PROFILE_TIME_S
-    );
-    send_chunk(buf);
+    // Section 4: Profiles (live list; ids are what grind logs record as profile_id)
+    {
+        extern ProfileController profile_controller;
+        const int count = profile_controller.get_profile_count();
+        int written = snprintf(buf, sizeof(buf),
+            "[PROFILES]\n"
+            "  Count: %d / %d\n"
+            "  Selected index: %d\n",
+            count, USER_PROFILE_MAX_COUNT,
+            profile_controller.get_current_profile());
+        for (int i = 0; i < count && written > 0 && written < static_cast<int>(sizeof(buf)); ++i) {
+            written += snprintf(buf + written, sizeof(buf) - written,
+                "  [%d] id=%u name=%s weight=%.1fg time=%.1fs\n",
+                i,
+                static_cast<unsigned>(profile_controller.get_profile_id(i)),
+                profile_controller.get_profile_name(i),
+                profile_controller.get_profile_weight(i),
+                profile_controller.get_profile_time(i));
+        }
+        if (written > 0 && written < static_cast<int>(sizeof(buf)) - 1) {
+            buf[written++] = '\n';
+            buf[written] = '\0';
+        }
+        send_chunk(buf);
+    }
 
     // Section 5: User.h Compile Constants (Part 1)
     snprintf(buf, sizeof(buf),

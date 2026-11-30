@@ -36,7 +36,7 @@ python3 tools/grinder.py analyze
 - **GrindController**: 9-phase state machine with predictive flow control, 10 pulse corrections, mechanical instability detection, and time mode additional pulses
 - **LoadCell (HX711)**: Multi-mode precision weight measurement (instant, smoothed, filtered), calibration flag, noise diagnostics
 - **DiagnosticsController**: System health monitoring (calibration status, sustained noise, mechanical instability), state persistence, hysteresis, priority-based warnings
-- **UIManager**: 7 screens with LVGL integration; menu page surfaces quick Tools (Scale view, Calibrate, Tune Pulses, Motor Test) followed by Settings (Bluetooth, Display: brightness + orientation on boards with `HW_DISPLAY_SUPPORTS_ORIENTATION`, Grind Settings) and Info sections (Diagnostics, System Info, Logs & Data, Lifetime Stats), warning icon indicator, split-button layout for time mode pulses
+- **UIManager**: 7 screens with LVGL integration; menu page surfaces quick Tools (Scale view, Calibrate, Tune Pulses, Motor Test) followed by Settings (Profiles, Bluetooth, Display: brightness + orientation on boards with `HW_DISPLAY_SUPPORTS_ORIENTATION`, Grind Settings) and Info sections (Diagnostics, System Info, Logs & Data, Lifetime Stats), warning icon indicator, split-button layout for time mode pulses
 - **StateMachine**: Central state coordination (READY → GRINDING → GRIND_COMPLETE)
 
 **Update Intervals:** 20ms grind control, 25ms load cell (active), 50ms UI/hardware
@@ -45,7 +45,7 @@ python3 tools/grinder.py analyze
 - Standard phases: IDLE, INITIALIZING, SETUP, TARING, TARE_CONFIRM, PRIME, PRIME_SETTLING, PREDICTIVE, PULSE_DECISION, PULSE_EXECUTE, PULSE_SETTLING, FINAL_SETTLING, TIME_GRINDING, COMPLETED, TIMEOUT
 - `TIME_ADDITIONAL_PULSE` - Dedicated phase for post-completion additional grinding pulses in time mode
 - `PURGE_CONFIRM` - Pauses after chute operation (in Purge mode) to allow user to discard grinds before continuing to main grind
-- **Timeout**: 30-second maximum from grind start (includes taring), auto-stops and requires user acknowledgment
+- **Timeout**: 75-second maximum from grind start (`GRIND_TIMEOUT_SEC`, includes taring, paused during PURGE_CONFIRM), auto-stops and requires user acknowledgment
 
 **Grinder Purge/Prime:**
 - **Always runs** before weight-mode grinding to saturate the grinder for accurate latency detection
@@ -65,6 +65,16 @@ python3 tools/grinder.py analyze
 - **Purging**: Radio buttons (Prime/Purge) and Amount slider (0.1g-5.0g)
 - **Preferences**: `swipe.enabled` (boolean), `grind_mode` (0=Weight, 1=Time), `chute_mode` (0=Prime, 1=Purge), `chute_amount_g` (float)
 - **Behavior**: Swipe gestures only work when enabled; direct mode selection always works
+
+**Profiles:** Editable list in Menu → Settings → Profiles (`ProfileController` + `profile_store`, UI in `ProfileEditorPages` / `ProfileEditorController`)
+- **List**: 1-8 profiles (`USER_PROFILE_MAX_COUNT`); add (copies the selected profile's targets, opens the keyboard), rename, edit weight/time (shared EDIT screen via `UIManager::begin_profile_edit`), delete (confirmation; the last profile cannot be deleted)
+- **Defaults**: SINGLE 9 g / 5 s, DOUBLE 18 g / 10 s, CUSTOM 21.5 g / 12 s, MOKA 4 21.2 g / 32 s
+- **Names**: up to 10 characters (A-Z, a-z, 0-9, space), entered with a phone-style keyboard (number row, QWERTY, shift, backspace, space, OK; key popovers)
+- **Limits**: weight 5-1000 g, time 0.5-60 s (`USER_MAX_TARGET_TIME_S` must stay below `GRIND_TIMEOUT_SEC`, enforced by a static_assert)
+- **Stable ids**: each profile has a uint8 `id` that grind logs store as `profile_id` (factory ids SINGLE=0, DOUBLE=1, CUSTOM=2, MOKA 4=3; new profiles get the next free id). BLE `info` lists id → name; Streamlit shows unknown ids as "Profile <id>"
+- **Ready screen**: one tab per profile in list order, MENU tab last, page dots at the bottom; the MENU tab index equals the profile count (`UIManager::menu_tab_index()`)
+- **Storage**: NVS namespace `grinder`, versioned blob key `profiles`. The legacy keys `profile`, `weight0-2`, `time0-2` are migrated once on first boot and left untouched
+- **Lifetime stats**: the Single/Double/Custom shot counters are weight buckets (≤10 g / ≤22 g / more), not profile-based
 
 **Color Scheme (RGB565):**
 - `COLOR_PRIMARY`: 0xFF0000 (Red) - Primary theme color

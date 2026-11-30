@@ -12,25 +12,46 @@ ReadyUIController::ReadyUIController(UIManager* manager)
 
 void ReadyUIController::update() {}
 
+void ReadyUIController::rebuild_profiles() {
+    if (!ui_manager_ || !ui_manager_->profile_controller) {
+        return;
+    }
+
+    const ProfileController& profiles = *ui_manager_->profile_controller;
+    const char* names[USER_PROFILE_MAX_COUNT];
+    const int count = profiles.get_profile_count();
+    for (int i = 0; i < count; ++i) {
+        names[i] = profiles.get_profile_name(i);
+    }
+    ui_manager_->ready_screen.rebuild_profiles(names, count);
+    ui_manager_->ready_screen.set_active_tab(ui_manager_->current_tab <= count ? ui_manager_->current_tab : count);
+    refresh_profiles();
+}
+
 void ReadyUIController::refresh_profiles() {
     if (!ui_manager_ || !ui_manager_->profile_controller) {
         return;
     }
 
-    float values[USER_PROFILE_COUNT];
-    for (int i = 0; i < USER_PROFILE_COUNT; ++i) {
-        values[i] = get_profile_target(*ui_manager_->profile_controller, ui_manager_->current_mode, i);
+    const ProfileController& profiles = *ui_manager_->profile_controller;
+    float values[USER_PROFILE_MAX_COUNT];
+    const int count = profiles.get_profile_count();
+    for (int i = 0; i < count; ++i) {
+        values[i] = get_profile_target(profiles, ui_manager_->current_mode, i);
     }
-    ui_manager_->ready_screen.update_profile_values(values, ui_manager_->current_mode);
+    ui_manager_->ready_screen.update_profile_values(values, count, ui_manager_->current_mode);
 }
 
 void ReadyUIController::handle_tab_change(int tab) {
-    if (!ui_manager_) {
+    // Only a swipe on the visible ready screen selects a profile; ignore tab
+    // events caused by rebuilding the tabs while another screen is shown.
+    if (!ui_manager_ || !ui_manager_->state_machine || !ui_manager_->state_machine->is_state(UIState::READY)) {
         return;
     }
 
     ui_manager_->current_tab = tab;
-    if (ui_manager_->profile_controller && tab < 3) {
+    ui_manager_->ready_screen.update_page_indicator(tab);
+    if (ui_manager_->profile_controller && !ui_manager_->is_menu_tab_active()) {
         ui_manager_->profile_controller->set_current_profile(tab);
         refresh_profiles();
     }
@@ -45,21 +66,16 @@ void ReadyUIController::handle_profile_long_press() {
         return;
     }
 
-    if (!ui_manager_->state_machine->is_state(UIState::READY) || ui_manager_->current_tab >= 3) {
+    if (!ui_manager_->state_machine->is_state(UIState::READY) || ui_manager_->is_menu_tab_active()) {
         return;
     }
 
-    ui_manager_->original_target = get_current_profile_target(*ui_manager_->profile_controller, ui_manager_->current_mode);
-    ui_manager_->edit_target = ui_manager_->original_target;
-    ui_manager_->edit_screen.set_mode(ui_manager_->current_mode);
-    if (ui_manager_->edit_controller_) {
-        ui_manager_->edit_controller_->update_display();
-    }
-    ui_manager_->switch_to_state(UIState::EDIT);
+    ui_manager_->begin_profile_edit(ui_manager_->profile_controller->get_current_profile(),
+                                    ui_manager_->current_mode, UIState::READY);
 }
 
 void ReadyUIController::toggle_mode() {
-    if (!ui_manager_ || ui_manager_->current_tab >= 3) {
+    if (!ui_manager_ || ui_manager_->is_menu_tab_active()) {
         return;
     }
 

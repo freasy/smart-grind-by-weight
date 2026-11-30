@@ -1,49 +1,71 @@
 #pragma once
 #include <Preferences.h>
+#include <cstdint>
 #include "../config/constants.h"
 #include "grind_mode.h"
+#include "profile_store.h"
 
-struct Profile {
-    char name[USER_PROFILE_NAME_MAX_LENGTH];
-    float weight;
-    float time_seconds;
-};
-
+// Owns the user's editable profile list (1..USER_PROFILE_MAX_COUNT entries).
+// Profiles are addressed by list index for the UI; `get_profile_id()` returns
+// the stable id that grind logs record.
 class ProfileController {
 private:
-    Profile profiles[USER_PROFILE_COUNT];
-    int current_profile;
+    ProfileList list;
     GrindMode current_grind_mode;
     Preferences* preferences;
+
+    bool is_index_valid(int index) const { return index >= 0 && index < list.count; }
+    bool is_id_in_use(uint8_t id) const;
+    uint8_t allocate_id();
+    void sanitize_loaded_list();
+    void make_unique_default_name(char* out, size_t out_size) const;
 
 public:
     void init(Preferences* prefs);
     void load_profiles();
     void save_profiles();
-    void save_current_profile();
-    
+
+    // List management
+    int get_profile_count() const { return list.count; }
+    bool can_add_profile() const { return list.count < USER_PROFILE_MAX_COUNT; }
+    bool can_delete_profile() const { return list.count > 1; }
+    // Appends a copy of the selected profile's targets under a free default
+    // name ("PROFILE n"). Returns the new index, or -1 when the list is full.
+    int add_profile();
+    // Removes a profile; the last remaining profile cannot be deleted.
+    bool delete_profile(int index);
+    // Applies a user-entered name (trimmed, allowed characters only).
+    bool rename_profile(int index, const char* name);
+    // Copies `name` into `out` trimmed and filtered to the allowed characters
+    // (A-Z, a-z, 0-9, space). Returns false when nothing usable is left.
+    static bool normalize_name(const char* name, char* out, size_t out_size);
+
+    // Selection
     void set_current_profile(int index);
-    int get_current_profile() const { return current_profile; }
-    float get_current_weight() const { return profiles[current_profile].weight; }
-    float get_current_time() const { return profiles[current_profile].time_seconds; }
-    const char* get_current_name() const { return profiles[current_profile].name; }
-    
+    int get_current_profile() const { return list.current_index; }
+    uint8_t get_current_profile_id() const { return list.entries[list.current_index].id; }
+    float get_current_weight() const { return list.entries[list.current_index].weight; }
+    float get_current_time() const { return list.entries[list.current_index].time_seconds; }
+    const char* get_current_name() const { return list.entries[list.current_index].name; }
+
+    // Per-profile access by list index
+    uint8_t get_profile_id(int index) const;
+    const char* get_profile_name(int index) const;
     void set_profile_weight(int index, float weight);
     float get_profile_weight(int index) const;
-    const char* get_profile_name(int index) const;
     void set_profile_time(int index, float seconds);
     float get_profile_time(int index) const;
-    
+
     void update_current_weight(float weight);
     void update_current_time(float seconds);
-    
+
     // Weight validation methods - single authority for all weight constraints
     bool is_weight_valid(float weight) const;
     float clamp_weight(float weight) const;
 
     bool is_time_valid(float seconds) const;
     float clamp_time(float seconds) const;
-    
+
     // Grind mode persistence methods
     void set_grind_mode(GrindMode mode);
     GrindMode get_grind_mode() const { return current_grind_mode; }

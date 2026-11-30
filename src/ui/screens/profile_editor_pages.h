@@ -1,0 +1,70 @@
+#pragma once
+#include <lvgl.h>
+#include "../../config/constants.h"
+
+// Values shown for one profile in the editor pages.
+struct ProfileEditorItem {
+    const char* name;
+    float weight;
+    float time_seconds;
+    bool selected;  // the profile currently active on the ready screen
+};
+
+// Menu → Settings → Profiles: three lv_menu sub-pages (profile list, one
+// profile, name keyboard). Pure view: the ProfileEditorController fills the
+// pages and attaches the event callbacks.
+class ProfileEditorPages {
+public:
+    // Label of the space bar; the controller inserts ' ' for it.
+    static constexpr const char* kSpaceKeyLabel = "space";
+
+    void create(lv_obj_t* menu);
+
+    lv_obj_t* get_list_page() const { return list_page_; }
+    lv_obj_t* get_detail_page() const { return detail_page_; }
+    lv_obj_t* get_name_page() const { return name_page_; }
+
+    // Profile list page. Rows are recreated on every call; each row carries its
+    // profile index as LVGL user data.
+    void populate_list(const ProfileEditorItem items[], int count, bool can_add);
+    lv_obj_t* get_list_row(int index) const;
+    lv_obj_t* get_add_button() const { return add_button_; }
+
+    // Single profile page
+    void populate_detail(const ProfileEditorItem& item, bool can_delete);
+    lv_obj_t* get_name_row() const { return name_row_; }
+    lv_obj_t* get_weight_row() const { return weight_row_; }
+    lv_obj_t* get_time_row() const { return time_row_; }
+    lv_obj_t* get_delete_button() const { return delete_button_; }
+
+    // Name page (text field + smartphone-style keyboard)
+    void prepare_name_editor(const char* name);
+    void set_keyboard_upper_case(bool upper_case);
+    void set_name_error(bool error);
+    const char* get_name_text() const;
+    lv_obj_t* get_keyboard() const { return keyboard_; }
+    lv_obj_t* get_name_textarea() const { return name_textarea_; }
+
+private:
+    lv_obj_t* list_page_ = nullptr;
+    lv_obj_t* list_rows_[USER_PROFILE_MAX_COUNT] = {};
+    lv_obj_t* add_button_ = nullptr;
+
+    lv_obj_t* detail_page_ = nullptr;
+    lv_obj_t* name_row_ = nullptr;
+    lv_obj_t* name_value_label_ = nullptr;
+    lv_obj_t* weight_row_ = nullptr;
+    lv_obj_t* weight_value_label_ = nullptr;
+    lv_obj_t* time_row_ = nullptr;
+    lv_obj_t* time_value_label_ = nullptr;
+    lv_obj_t* delete_button_ = nullptr;
+    lv_obj_t* last_profile_hint_ = nullptr;
+
+    lv_obj_t* name_page_ = nullptr;
+    lv_obj_t* name_textarea_ = nullptr;
+    lv_obj_t* keyboard_ = nullptr;
+
+    void create_list_page(lv_obj_t* menu);
+    void create_detail_page(lv_obj_t* menu);
+    void create_name_page(lv_obj_t* menu);
+};

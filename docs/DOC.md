@@ -294,15 +294,24 @@ Access via **Menu → Diagnostics → Noise Floor**.
 ## 📱 Usage Guide
 
 ### Grinding Profiles
-All profiles are fully customizable. Default grind-by-weight targets (fallback time values shown in parenthesis):
-- **Single**: 9 g (5 s)
-- **Double**: 18 g (10 s)  
-- **Custom**: 21.5 g (12 s)
+Profiles are an editable list of up to 8 entries. Default grind-by-weight targets (time-mode values shown in parenthesis):
+- **SINGLE**: 9 g (5 s)
+- **DOUBLE**: 18 g (10 s)
+- **CUSTOM**: 21.5 g (12 s)
+- **MOKA 4**: 21.2 g (32 s)
 
-> 💡 **Tip** – the target label always shows the active unit (`g` or `s`). Long-press to edit in whichever mode you are currently using.
+Open **Menu → Settings → Profiles** to manage them:
+- **Tap a profile** to open it: change its **Name**, **Weight** or **Time**, or **Delete** it (with confirmation). The last remaining profile cannot be deleted.
+- **+ Add profile** creates a copy of the selected profile's targets and opens the keyboard so you can name it right away. The button disappears once 8 profiles exist.
+- **Names** have up to 10 characters (letters, digits, spaces). The keyboard works like a phone keyboard: number row, QWERTY letters, ⇧ toggles upper/lower case, ⌫ deletes, ✓ saves. The back arrow leaves without saving.
+- Weight targets range from 5 g to 1000 g, time targets from 0.5 s to 60 s.
+
+Upgrading from a firmware with the three fixed profiles keeps your SINGLE/DOUBLE/CUSTOM values and adds MOKA 4.
+
+> 💡 **Tip** – the target label always shows the active unit (`g` or `s`). Long-press it on the main screen to edit it in whichever mode you are currently using.
 
 ### Navigation
-- **Swipe left/right** to navigate between menu tabs
+- **Swipe left/right** on the main screen to move between profiles and the MENU tab; the dots at the bottom show where you are
 - **Swipe up/down** on the ready screen to toggle between grind-by-weight and grind-by-time modes (when enabled in Menu → Grind Settings)
 - **Tap** to select profiles or buttons
 - **Long press** on profile targets to edit/customize them
@@ -325,7 +334,7 @@ Access **Menu → Grind Settings** to configure:
 
 ### Basic Operation
 These steps describe the default grind-by-weight workflow:
-1. Select profile by tapping on the main screen
+1. Swipe to the profile you want on the main screen
 2. Long press the profile target to edit/customize the weight if needed
 3. Place the dosing cup on the scale platform
 4. Press the GRIND button – the scale will tare automatically
@@ -353,17 +362,9 @@ Need a simple live readout? Open **Menu → Scale** to jump into a full-screen w
 ```
 Main Screen (swipe left/right between tabs, up/down to toggle weight/time mode if enabled)
 |
-+-- Single Profile 
-|   |-- Weight display (long press to edit)
-|   \-- GRIND button (red=weight, blue=time)
-|
-+-- Double Profile
-|   |-- Weight display (long press to edit)
-|   \-- GRIND button (red=weight, blue=time)
-|
-+-- Custom Profile
-|   |-- Weight display (long press to edit)
-|   \-- GRIND button (red=weight, blue=time)
++-- Profile tabs (1-8, in list order; page dots show the position)
+|   |-- Target display (long press to edit)
+|   |-- GRIND button (red=weight, blue=time)
 |   \-- Time mode completion: OK + PULSE buttons
 |
 \-- Menu (scrollable hub)
@@ -375,6 +376,10 @@ Main Screen (swipe left/right between tabs, up/down to toggle weight/time mode i
     |   \-- Motor Test (1s safety pulse)
     |
     +-- Settings
+    |   +-- Profiles
+    |   |   |-- Profile list (tap to open, + Add profile up to 8)
+    |   |   \-- Profile page: Name (keyboard), Weight, Time, Delete
+    |   |
     |   +-- Bluetooth
     |   |   |-- Bluetooth toggle (30m timer)
     |   |   |-- Bluetooth startup toggle (configurable auto-enable)
@@ -461,7 +466,8 @@ Generate a comprehensive diagnostic report from your device for troubleshooting 
   - Noise levels (standard deviation in grams and ADC units)
   - Noise acceptability assessment
   - Motor response latency (default or auto-tuned value)
-- **Compile-Time Parameters**: Profile defaults, weight/time ranges, screen settings, auto-grind thresholds, and all user-configurable constants
+- **Profiles**: The live profile list with each profile's id (as stored in grind logs), name, weight and time
+- **Compile-Time Parameters**: Weight/time ranges, screen settings, auto-grind thresholds, and all user-configurable constants
 
 ### Access Methods
 
@@ -535,7 +541,7 @@ The system uses a **zero-shot learning algorithm** requiring no prior knowledge 
 
 1. **Initialization & Taring Phase**
    - Automatic tare on grind button press
-   - 30-second timeout from grind start to completion
+   - 75-second timeout from grind start to completion
    - Noise-adaptive settling detection
 
 2. **Grinder Saturation Phase** (Weight mode only)
@@ -577,7 +583,7 @@ The latency value is automatically calibrated via **Auto-Tune Motor Response** (
 - Hardware-adaptive pulse control via runtime motor latency
 - Conservative approach: undershoots target, then corrects with bounded pulses
 - Mechanical instability detection with hysteresis and persistence
-- 30-second grind timeout protection with user acknowledgment requirement
+- 75-second grind timeout protection with user acknowledgment requirement
 
 ---
 

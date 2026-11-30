@@ -84,9 +84,11 @@ Board selection is compile-time: the Guition envs set `-DHW_BOARD_GUITION_JC8048
 
 ### What You See
 
-The UI keeps its 280x456 portrait layout and is drawn **centered** on the landscape panel, with black bars (260 px left/right, 12 px top/bottom). Touches on the bars are ignored. A native 800x480 layout is a possible follow-up.
+The UI renders at the panel's **native resolution**: 800x480 when the panel lies (landscape) and 480x800 when it stands (portrait). Text, buttons and spacing keep the 280x456 Waveshare design size; elements that span the full width (rows, buttons, lists, sliders) stretch with the screen width (`UI_WIDTH()` in `src/ui/ui_metrics.h`, `HW_DISPLAY_NATIVE_LAYOUT`). The rest of the panel is free for future content. On the Waveshare these macros are compile-time identities, so its layout and code are unchanged.
 
-**Orientation:** Menu → Display → Orientation sets how the panel is mounted: *Landscape*, *Portrait* (panel standing, UI turned 90° and shown as a 456x280 block), *Landscape 180°* or *Portrait 180°*. It applies immediately (drawing and touch are turned in `RgbPanelDriver`) and is saved in the `display` preferences namespace (`orientation`, 0-3). The option only exists on boards that set `HW_DISPLAY_SUPPORTS_ORIENTATION`; the Waveshare build does not compile it.
+**Orientation:** Menu → Display → Orientation sets how the panel is mounted: *Landscape*, *Portrait* (panel standing, picture turned 90°), *Landscape 180°* or *Portrait 180°*. A 180° flip applies immediately (drawing and touch are turned in `RgbPanelDriver`). Switching between portrait and landscape changes the UI size, which is fixed at boot: the grinder asks to restart and saves the choice first. The setting lives in the `display` preferences namespace (`orientation`, 0-3) and is read before the LVGL display is created. The option only exists on boards that set `HW_DISPLAY_SUPPORTS_ORIENTATION`; the Waveshare build does not compile it.
+
+**Rendering limits (measured):** a full-screen redraw takes about 150 ms of LVGL drawing plus ~45 ms to turn the picture for portrait, so menu scrolling reaches ~3-5 redraws per second; profile tabs therefore change in one step per swipe instead of following the finger. Drawing on core 0 (flicker: PSRAM contention with the bounce-buffer ISR on core 1) and LVGL parallel draw threads (no gain, internal RAM down to 7.7 KB) were tried and rejected. Large fonts are costly too: a 96 px font made the first grind after boot show line artifacts (first-time glyph decoding into PSRAM).
 
 ### Building (separate PlatformIO core)
 
@@ -122,7 +124,8 @@ The hybrid build writes `sdkconfig.defaults`, `sdkconfig.<env>`, `CMakeLists.txt
 
 ### Display Pipeline
 
-- Two 800x480 RGB565 framebuffers in PSRAM (`rgb_panel_driver.cpp`). LVGL renders the 280x456 UI in partial mode into a 40-row draw buffer in **internal RAM**; each flush is copied (byte-swapped: `LV_COLOR_16_SWAP`) into the hidden back buffer, placed (and for portrait turned) per orientation, and the last flush of a frame switches the panel to it. Redraw areas are rounded to even widths so LVGL never pads rows.
+- Two 800x480 RGB565 framebuffers in PSRAM (`rgb_panel_driver.cpp`). LVGL renders the native-resolution UI in partial mode into a 22.4 KB draw buffer in **internal RAM** (`HW_DISPLAY_DRAW_BUFFER_BYTES`: 23 rows in portrait, 14 in landscape); each flush is copied (byte-swapped: `LV_COLOR_16_SWAP`) into the hidden back buffer, turned for portrait, and the last flush of a frame switches the panel to it. Redraw areas are rounded to even widths so LVGL never pads rows.
+- Copy-back: after a switch the previous frame's areas are copied into the new back buffer, except areas the next frame redraws anyway (LVGL reports them in the invalidate/rounder event), which saves a full-frame PSRAM copy on scrolls and screen changes.
 - A 10-line internal-RAM **bounce buffer** feeds the panel: the CPU copies from the PSRAM framebuffer in the LCD interrupt (core 1). Streaming straight from PSRAM by DMA tore under load.
 - From display init on, `malloc()` requests larger than 32 bytes prefer PSRAM (`HW_MALLOC_INTERNAL_BELOW_BYTES`), so LVGL objects do not fill internal RAM; task stacks, the NimBLE host and DMA buffers keep allocating internal RAM explicitly (the BLE controller's plain allocations now land in PSRAM too).
 - Pixel clock 22 MHz (~53.7 Hz): 16 MHz (~39 Hz) flickered visibly, 24 MHz underran the bounce copies on full redraws (lines and a shifted picture at grind start).

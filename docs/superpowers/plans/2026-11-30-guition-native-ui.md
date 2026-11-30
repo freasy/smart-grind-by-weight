@@ -1,6 +1,6 @@
 # Plan: native-resolution UI on the Guition board (ticket #3)
 
-Status: **draft, waiting for user approval** · Branch `feature/guition-native-ui` (worktree `.worktrees/guition-native-ui`, from main 6781d56)
+Status: **done (see section 9)** · Branch `feature/guition-native-ui` (worktree `.worktrees/guition-native-ui`, on main 96d3de3)
 
 ## 1. Today (verified in code)
 
@@ -56,3 +56,11 @@ Build the Waveshare env before and after with the same build number seed and com
 4. After #5 merges: rebase, convert the profile editor pages, docs (CLAUDE.md, DEVELOPMENT.md, DOC.md), Waveshare identity proof, final bench test.
 
 Builds: Waveshare + both Guition envs after each milestone, build numbers reported. Every flash only after you say yes.
+
+## 9. Outcome (2026-11-30)
+
+- Implemented as planned for the display/driver part (native resolution, full-panel transforms and touch, restart for portrait <-> landscape, 180° flips live).
+- Layout decision changed on the bench: the x1.71 scaling looked like a magnified phone UI, so **no scaling** is used. Sizes and fonts stay at the design values; only full-width elements stretch (`UI_WIDTH`). The 40 px and 96 px fonts were dropped (the 96 px font also caused line artifacts on the first grind). Landscape uses the same layout at 800x480; no extra columns ("unused space is for later").
+- Performance work: copy-back skipped where the next frame redraws, one-step profile swipe, no idle redraw from the Bluetooth icon. Rejected after bench tests: UI on core 0 (flicker), LVGL parallel draw threads (no gain, too little internal RAM).
+- Bench-checked by the user: portrait fill, touch, swipe, screen changes, grinds (no lines), profile pages, restart prompt, landscape touch + grind.
+- Waveshare: identical to main except the branch name in the build info (same build number, per-object compare).

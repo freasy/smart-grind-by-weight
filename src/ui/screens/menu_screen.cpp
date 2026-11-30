@@ -350,7 +350,7 @@ void MenuScreen::create_display_page(lv_obj_t* parent) {
         kDisplayOrientationCount,
         LV_FLEX_FLOW_COLUMN,
         0,  // Landscape initially selected; show() syncs it with the display state
-        UI_PX(260), UI_PX(64),  // Width, Height: one button per row
+        UI_WIDTH(260), UI_PX(64),  // Width, Height: one button per row
         display_orientation_callback,
         this
     );
@@ -390,7 +390,7 @@ void MenuScreen::create_grind_mode_page(lv_obj_t* parent) {
         2,
         LV_FLEX_FLOW_ROW,
         0,  // Weight initially selected
-        UI_PX(135), UI_PX(100),  // Width, Height
+        UI_WIDTH_HALF(135), UI_PX(100),  // Width, Height
         grind_mode_callback,
         this
     );
@@ -402,7 +402,7 @@ void MenuScreen::create_grind_mode_page(lv_obj_t* parent) {
     lv_obj_set_style_text_color(swipe_desc_label, lv_color_hex(THEME_COLOR_TEXT_SECONDARY), 0);
     lv_obj_set_style_margin_bottom(swipe_desc_label, UI_PX(10), 0);
     lv_label_set_long_mode(swipe_desc_label, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(swipe_desc_label, UI_PX(260));
+    lv_obj_set_width(swipe_desc_label, UI_WIDTH(260));
 
     // Swipe toggle using existing pattern
     create_toggle_row(parent, "Swipe", &grind_mode_swipe_toggle);
@@ -426,7 +426,7 @@ void MenuScreen::create_grind_mode_page(lv_obj_t* parent) {
         2,
         LV_FLEX_FLOW_ROW,
         1,  // Purge initially selected (index 1)
-        UI_PX(135), UI_PX(100),  // Width, Height
+        UI_WIDTH_HALF(135), UI_PX(100),  // Width, Height
         grinder_purge_mode_callback,
         this
     );
@@ -499,7 +499,7 @@ void MenuScreen::create_scale_page(lv_obj_t* parent) {
     lv_obj_set_style_border_width(spacer, 0, 0);
     lv_obj_set_flex_grow(spacer, 1);
 
-    scale_tare_button = create_button(parent, "TARE", lv_color_hex(THEME_COLOR_PRIMARY), UI_PX(260), UI_PX(80), UI_FONT(28));
+    scale_tare_button = create_button(parent, "TARE", lv_color_hex(THEME_COLOR_PRIMARY), UI_WIDTH(260), UI_PX(80), UI_FONT(28));
     using ET = EventBridgeLVGL::EventType;
     if (scale_tare_button) {
         lv_obj_add_event_cb(scale_tare_button, EventBridgeLVGL::dispatch_event, LV_EVENT_CLICKED,
@@ -607,7 +607,7 @@ void MenuScreen::create_diagnostics_page(lv_obj_t* parent) {
     lv_obj_set_style_margin_top(diag_info_label, UI_PX(10), 0);
     lv_obj_set_style_margin_bottom(diag_info_label, UI_PX(10), 0);
     lv_label_set_long_mode(diag_info_label, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(diag_info_label, UI_PX(260));
+    lv_obj_set_width(diag_info_label, UI_WIDTH(260));
     lv_obj_add_flag(diag_info_label, LV_OBJ_FLAG_HIDDEN); // Hidden by default
 
     diag_reset_button = create_button(parent, "Reset Diagnostics", lv_color_hex(THEME_COLOR_WARNING));
@@ -628,7 +628,7 @@ void MenuScreen::create_diagnostics_page(lv_obj_t* parent) {
     lv_obj_set_style_text_color(cal_info, lv_color_hex(THEME_COLOR_TEXT_SECONDARY), 0);
     lv_obj_set_style_margin_top(cal_info, UI_PX(10), 0);
     lv_label_set_long_mode(cal_info, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(cal_info, UI_PX(260));
+    lv_obj_set_width(cal_info, UI_WIDTH(260));
 
     // Motor Response separator
     create_separator(parent, "Motor Response");
@@ -1081,7 +1081,7 @@ lv_obj_t* MenuScreen::create_toggle_row(lv_obj_t* parent, const char* text, lv_o
 
 lv_obj_t* MenuScreen::create_slider_row(lv_obj_t* parent, const char* text, lv_obj_t** label, lv_obj_t** slider, lv_color_t slider_color, uint32_t min, uint32_t max) {
     lv_obj_t* row_container = lv_obj_create(parent);
-    style_as_button(row_container, UI_PX(260), LV_SIZE_CONTENT);
+    style_as_button(row_container, UI_WIDTH(260), LV_SIZE_CONTENT);
     lv_obj_set_style_margin_bottom(row_container, UI_PX(10), 0);
     // Set layout
 
@@ -1095,7 +1095,7 @@ lv_obj_t* MenuScreen::create_slider_row(lv_obj_t* parent, const char* text, lv_o
     lv_label_set_text(*label, text);
 
     *slider = lv_slider_create(row_container);
-    lv_obj_set_size(*slider, UI_PX(220), UI_PX(40));
+    lv_obj_set_size(*slider, UI_WIDTH(220), UI_PX(40));
     lv_obj_set_ext_click_area(*slider, UI_PX(20));
     lv_slider_set_range(*slider, min, max);
     lv_obj_set_style_bg_color(*slider, lv_color_hex(THEME_COLOR_BACKGROUND), LV_PART_MAIN);
@@ -1125,7 +1125,7 @@ lv_obj_t* MenuScreen::create_description_label(lv_obj_t* parent, const char* tex
     lv_obj_set_style_pad_right(container, UI_PX(14), 0);
     lv_obj_set_style_margin_top(container, UI_PX(12), 0);
     lv_obj_set_style_margin_bottom(container, UI_PX(12), 0);
-    lv_obj_set_size(container, UI_PX(280), LV_SIZE_CONTENT);
+    lv_obj_set_size(container, UI_WIDTH(280), LV_SIZE_CONTENT);
     lv_obj_clear_flag(container, LV_OBJ_FLAG_SCROLLABLE);
 
     // Create label inside container

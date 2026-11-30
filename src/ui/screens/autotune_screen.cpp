@@ -26,7 +26,7 @@ void AutoTuneScreen::create() {
 
     // === Console Screen ===
     console_container = lv_obj_create(screen);
-    lv_obj_set_size(console_container, UI_PX(280), UI_PX(340));
+    lv_obj_set_size(console_container, UI_WIDTH(280), UI_PX(340));
     lv_obj_set_style_bg_opa(console_container, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(console_container, 0, 0);
     lv_obj_set_style_pad_all(console_container, 0, 0);
@@ -35,7 +35,7 @@ void AutoTuneScreen::create() {
     lv_obj_align_to(console_container, title_label, LV_ALIGN_OUT_BOTTOM_MID, 0, UI_PX(15));
 
     console_textarea = lv_textarea_create(console_container);
-    lv_obj_set_size(console_textarea, UI_PX(280), UI_PX(340));
+    lv_obj_set_size(console_textarea, UI_WIDTH(280), UI_PX(340));
     lv_textarea_set_text(console_textarea, "");
     lv_obj_set_style_text_font(console_textarea, UI_FONT(24), 0);
     lv_obj_set_style_text_color(console_textarea, lv_color_hex(THEME_COLOR_TEXT_PRIMARY), 0);
@@ -48,7 +48,7 @@ void AutoTuneScreen::create() {
 
     // === Result Screen ===
     result_container = lv_obj_create(screen);
-    lv_obj_set_size(result_container, UI_PX(280), LV_SIZE_CONTENT);
+    lv_obj_set_size(result_container, UI_WIDTH(280), LV_SIZE_CONTENT);
     lv_obj_set_style_bg_opa(result_container, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(result_container, 0, 0);
     lv_obj_set_style_pad_all(result_container, 0, 0);
@@ -61,7 +61,7 @@ void AutoTuneScreen::create() {
     lv_obj_set_style_text_font(message_label, UI_FONT(24), 0);
     lv_obj_set_style_text_color(message_label, lv_color_hex(THEME_COLOR_TEXT_PRIMARY), 0);
     lv_obj_set_style_text_align(message_label, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_width(message_label, UI_PX(280));
+    lv_obj_set_width(message_label, UI_WIDTH(280));
     lv_label_set_long_mode(message_label, LV_LABEL_LONG_WRAP);
     lv_obj_align(message_label, LV_ALIGN_TOP_MID, 0, UI_PX(-60));
 
@@ -83,7 +83,7 @@ void AutoTuneScreen::create() {
                                         LV_SYMBOL_CLOSE, LV_SYMBOL_OK,
                                         lv_color_hex(0x888888), lv_color_hex(THEME_COLOR_SUCCESS),
                                         UI_PX(80), UI_FONT(32));
-    lv_obj_set_width(button_row, UI_PX(280));
+    lv_obj_set_width(button_row, UI_WIDTH(280));
     lv_obj_align(button_row, LV_ALIGN_BOTTOM_MID, 0, UI_PX(-10));
     lv_obj_clear_flag(button_row, LV_OBJ_FLAG_SCROLLABLE);
 

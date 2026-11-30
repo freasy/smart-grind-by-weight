@@ -85,7 +85,7 @@ lv_obj_t* create_description(lv_obj_t* parent, const char* text) {
     lv_obj_set_style_text_font(label, &lv_font_montserrat_24, 0);
     lv_obj_set_style_text_color(label, lv_color_hex(THEME_COLOR_TEXT_SECONDARY), 0);
     lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(label, kRowWidthPx);
+    lv_obj_set_width(label, UI_WIDTH(kRowWidthPx));
     lv_obj_set_style_margin_top(label, 6, 0);
     lv_obj_set_style_margin_bottom(label, 12, 0);
     return label;
@@ -158,7 +158,7 @@ void ProfileEditorPages::populate_list(const ProfileEditorItem items[], int coun
 
     for (int i = 0; i < count && i < USER_PROFILE_MAX_COUNT; ++i) {
         lv_obj_t* row = lv_menu_cont_create(list_page_);
-        style_as_button(row, kRowWidthPx, LV_SIZE_CONTENT);
+        style_as_button(row, UI_WIDTH(kRowWidthPx), LV_SIZE_CONTENT);
         lv_obj_set_style_pad_ver(row, 12, 0);
         lv_obj_set_style_margin_bottom(row, kRowMarginPx, 0);
         lv_obj_set_layout(row, LV_LAYOUT_FLEX);
@@ -184,7 +184,7 @@ void ProfileEditorPages::populate_list(const ProfileEditorItem items[], int coun
 
         lv_obj_t* name_label = lv_label_create(text_column);
         lv_label_set_text(name_label, items[i].name);
-        lv_obj_set_width(name_label, kListNameWidthPx);
+        lv_obj_set_width(name_label, UI_WIDTH(kListNameWidthPx));
         lv_label_set_long_mode(name_label, LV_LABEL_LONG_DOT);
         lv_obj_set_style_text_color(name_label,
                                     lv_color_hex(items[i].selected ? THEME_COLOR_ACCENT : THEME_COLOR_TEXT_PRIMARY), 0);

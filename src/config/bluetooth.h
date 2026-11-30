@@ -17,7 +17,9 @@
 #define BLE_OTA_BUILD_NUMBER_CHAR_UUID "66666666-7777-8888-9999-000000000000" // Characteristic for current firmware build number
 
 // Device Settings
+#ifndef BLE_DEVICE_NAME                                                        // Overridable per board via build flag
 #define BLE_DEVICE_NAME "GrindByWeight"                                       // Bluetooth device name (GATT + advertising)
+#endif
 #define BLE_OTA_DEVICE_NAME BLE_DEVICE_NAME                                    // Bluetooth device name when in OTA mode
 
 //------------------------------------------------------------------------------

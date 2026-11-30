@@ -34,7 +34,7 @@ This automatically creates a virtual environment and installs all required depen
 
 ## 🔧 Build Targets
 
-The project has three build targets:
+The project has three build targets for the Waveshare board, plus two experimental targets for the Guition JC8048W550 test bench (see [below](#-experimental-guition-jc8048w550-test-bench)):
 
 ### Production Target: `waveshare-esp32s3-touch-amoled-164`
 - **Use case:** Real hardware with load cell and grinder connected
@@ -66,6 +66,86 @@ The project has three build targets:
 - Bring your waveshare board with you for coding and testing on the road :)
 - Work on new features without hardware setup or bean waste
 - Capture USB serial messages for debugging
+
+---
+
+## 🧪 Experimental: Guition JC8048W550 Test Bench
+
+The firmware also runs on the **Guition JC8048W550** (ESP32-S3 N16R8, 5" 800x480 RGB panel, GT911 capacitive touch). It is meant as a bigger-screen **test bench** for UI and touch work with the simulated load cell. It is not wired to a grinder, and the release workflow and web flasher still publish Waveshare firmware only.
+
+### Build Targets
+
+| Env | Use |
+|---|---|
+| `guition-jc8048w550-mock` | Test bench: simulated load cell and motor (green background). **Use this one.** |
+| `guition-jc8048w550` | Real-hardware build with the provisional pin map below. Builds and is safe to flash on the bare board, but nothing is wired yet. |
+
+Board selection is compile-time: the Guition envs set `-DHW_BOARD_GUITION_JC8048W550`, which makes `src/config/hardware.h` pull in `src/config/boards/guition_jc8048w550.h` and compiles `display_manager_rgb.cpp` / `touch_driver_gt911.cpp` instead of the Waveshare drivers. The Waveshare envs are unchanged.
+
+### What You See
+
+The UI keeps its 280x456 portrait layout and is drawn **centered** on the landscape panel, with black bars (260 px left/right, 12 px top/bottom). Touches on the bars are ignored. A native 800x480 layout is a possible follow-up.
+
+### Flashing (USB-serial)
+
+The board has a CH340 USB-serial bridge (not native USB like the Waveshare). Logs go to the same port (`ARDUINO_USB_CDC_ON_BOOT=0`).
+
+```bash
+# First flash only: wipe the factory firmware (erases everything on the board)
+pio run -e guition-jc8048w550-mock -t erase --upload-port /dev/ttyUSB0
+
+# Build and upload (Linux: /dev/ttyUSB0, macOS: /dev/cu.wchusbserial*)
+pio run -e guition-jc8048w550-mock -t upload --upload-port /dev/ttyUSB0
+
+# Serial monitor
+pio device monitor -e guition-jc8048w550-mock --port /dev/ttyUSB0
+```
+
+**Note:** opening the serial port can reset the board (the CH340 auto-reset circuit pulses EN), so the screen goes black and the firmware reboots. That is expected, not a display fault.
+
+### Bluetooth Next to the Grinder
+
+The Guition builds advertise as **`GrindByWeight-5in`**, so the BLE tools never pick the bench by accident:
+
+```bash
+python3 tools/grinder.py info --device GrindByWeight-5in
+```
+
+`grinder.py upload` without a file uploads the newest `firmware.bin` from **any** env. When you have built both boards, always pass the file explicitly (`python3 tools/grinder.py upload .pio/build/waveshare-esp32s3-touch-amoled-164/firmware.bin`).
+
+### Board Pin Map
+
+| Function | GPIO |
+|---|---|
+| RGB DE / VSYNC / HSYNC / PCLK | 40 / 41 / 39 / 42 |
+| R0..R4 | 45, 48, 47, 21, 14 |
+| G0..G5 | 5, 6, 7, 15, 16, 4 |
+| B0..B4 | 8, 3, 46, 9, 1 |
+| Panel timing | 16 MHz pixel clock, falling edge, porches 8/4/8 (H and V) |
+| Backlight | GPIO2, LEDC PWM 200 Hz, linear |
+| GT911 touch (I2C0) | SDA 19, SCL 20, RST 38, address 0x5D (0x14 also probed) |
+| UART0 / CH340 (header P5) | TX 43, RX 44 |
+| Header P4 | GND, 3V3, GPIO17, GPIO18 |
+| SD card slot | CS 10, MISO 11, SCK 12, MOSI 13 |
+
+### Provisional Load Cell / Motor Pins (not wired)
+
+| Signal | GPIO | Where |
+|---|---|---|
+| HX711 SCK | 17 | Header P4 |
+| HX711 DOUT | 18 | Header P4 (input with pull-down) |
+| Motor relay/SSR | 10 | SD slot CS, only reachable with a micro-SD breakout adapter |
+
+Only GPIO17 and GPIO18 are free on a header, so the third signal has to come from the SD slot. Before wiring anything:
+- Check whether GPIO18 is also the GT911 INT line on your board revision. If it is, the HX711 DOUT needs another pin.
+- GPIO17/18 also reach the on-board audio amp inputs (harmless without a speaker); using GPIO10 rules out the SD card.
+- Power the HX711 from the P4 3V3 pin. The motor output is 3.3 V logic and needs a relay/SSR that triggers at 3.3 V.
+- GPIO18 is the **motor relay pin on the Waveshare**. It is only an input in the Guition build, so a Guition image uploaded to the grinder by mistake cannot switch the motor on.
+
+### Known Limits
+
+- **Internal RAM is tight.** After startup only about 1.5 KB of internal heap is left (LVGL fills internal RAM before spilling to PSRAM). The panel's PSRAM bounce buffer is therefore kept at 4 lines (2 x 6.4 KB); 10 lines left no room for the UI task stack.
+- **Library versions are not pinned** in `platformio.ini` (the version numbers sit in comments). At the time of writing the Guition build was tested with Arduino_GFX 1.7.0 and LVGL 9.6.0.
 
 ---
 

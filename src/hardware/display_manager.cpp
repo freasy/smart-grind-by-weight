@@ -1,3 +1,7 @@
+#include "../config/constants.h"
+
+#if !defined(HW_BOARD_GUITION_JC8048W550)  // Waveshare AMOLED backend
+
 #include "display_manager.h"
 #include "../config/constants.h"
 #include "../config/logging.h"
@@ -181,3 +185,5 @@ void DisplayManager::set_brightness(float brightness) {
     uint8_t brightness_value = (uint8_t)(brightness * 255.0f);
     display->setBrightness(brightness_value);
 }
+
+#endif  // !HW_BOARD_GUITION_JC8048W550

@@ -9,6 +9,15 @@
 // be modified when changing hardware components.
 
 //------------------------------------------------------------------------------
+// BOARD SELECTION
+//------------------------------------------------------------------------------
+// Default board: Waveshare ESP32-S3 Touch AMOLED 1.64 (values below).
+// -DHW_BOARD_GUITION_JC8048W550 selects the Guition 5" board, whose pins and
+// display specifications live in boards/guition_jc8048w550.h.
+#if defined(HW_BOARD_GUITION_JC8048W550)
+#include "boards/guition_jc8048w550.h"
+#else
+//------------------------------------------------------------------------------
 // GPIO PIN ASSIGNMENTS
 //------------------------------------------------------------------------------
 // Touch Controller (I2C)
@@ -31,6 +40,9 @@
 
 // Motor Control
 #define HW_MOTOR_RELAY_PIN 18                                                  // GPIO pin for grinder motor control relay
+#endif // HW_BOARD_GUITION_JC8048W550
+
+// Motor startup
 #define HW_GRINDER_SETTLING_TIME_MS 500                                        // Startup transient immunity (tune based on mechanical rigidity, 0 to disable)
 
 //------------------------------------------------------------------------------
@@ -43,6 +55,7 @@
 // Calibration validation
 #define HW_LOADCELL_CAL_MIN_ADC_VALUE 1000                                    // Minimum ADC value to confirm weight placed on scale
 
+#if !defined(HW_BOARD_GUITION_JC8048W550)
 //------------------------------------------------------------------------------
 // DISPLAY SPECIFICATIONS  
 //------------------------------------------------------------------------------
@@ -54,6 +67,7 @@
 #define HW_DISPLAY_IPS_INVERT_Y 24                                             // IPS Y-axis inversion setting
 #define HW_DISPLAY_COLOR_ORDER 20                                              // Color channel ordering
 #define HW_DISPLAY_MINIMAL_BRIGHTNESS_PERCENT 15                               // Minimum brightness percentage (to avoid too dim to see)
+#endif // !HW_BOARD_GUITION_JC8048W550
 
 //------------------------------------------------------------------------------
 // SERIAL COMMUNICATION

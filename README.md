@@ -80,6 +80,8 @@ flowchart LR
 
 If you want to modify the code or contribute to development, see **[DEVELOPMENT.md](docs/DEVELOPMENT.md)** for build instructions.
 
+**Experimental test bench:** the firmware also builds for the Guition JC8048W550 (5" 800x480 touch panel) as a bigger-screen test bench with a simulated load cell. See [DEVELOPMENT.md](docs/DEVELOPMENT.md#-experimental-guition-jc8048w550-test-bench).
+
 **Design Files:** The complete Fusion 360 design is available at `3d_files/smart-grind-by-weight. Eureka Mignon.f3z` for modification and adaptation to other grinder models.
 
 ---

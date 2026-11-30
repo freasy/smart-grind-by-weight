@@ -13,6 +13,10 @@ struct ProfileEditorItem {
 // Menu → Settings → Profiles: three lv_menu sub-pages (profile list, one
 // profile, name keyboard). Pure view: the ProfileEditorController fills the
 // pages and attaches the event callbacks.
+//
+// Memory: on the Waveshare board LVGL objects live in internal RAM, so only the
+// small profile page exists permanently. The list rows exist while the list is
+// shown, and the name page (text field + keyboard) only while it is open.
 class ProfileEditorPages {
 public:
     // Label of the space bar; the controller inserts ' ' for it.
@@ -25,8 +29,10 @@ public:
     lv_obj_t* get_name_page() const { return name_page_; }
 
     // Profile list page. Rows are recreated on every call; each row carries its
-    // profile index as LVGL user data.
+    // profile index as LVGL user data. clear_list() frees them again.
     void populate_list(const ProfileEditorItem items[], int count, bool can_add);
+    void clear_list();
+    bool has_list_rows() const { return list_populated_; }
     lv_obj_t* get_list_row(int index) const;
     lv_obj_t* get_add_button() const { return add_button_; }
 
@@ -37,7 +43,10 @@ public:
     lv_obj_t* get_time_row() const { return time_row_; }
     lv_obj_t* get_delete_button() const { return delete_button_; }
 
-    // Name page (text field + smartphone-style keyboard)
+    // Name page (text field + smartphone-style keyboard), created on demand.
+    lv_obj_t* create_name_page();
+    void destroy_name_page();
+    bool has_name_page() const { return name_page_ != nullptr; }
     void prepare_name_editor(const char* name);
     void set_keyboard_upper_case(bool upper_case);
     void set_name_error(bool error);
@@ -46,8 +55,10 @@ public:
     lv_obj_t* get_name_textarea() const { return name_textarea_; }
 
 private:
+    lv_obj_t* menu_ = nullptr;
     lv_obj_t* list_page_ = nullptr;
     lv_obj_t* list_rows_[USER_PROFILE_MAX_COUNT] = {};
+    bool list_populated_ = false;
     lv_obj_t* add_button_ = nullptr;
 
     lv_obj_t* detail_page_ = nullptr;
@@ -66,5 +77,4 @@ private:
 
     void create_list_page(lv_obj_t* menu);
     void create_detail_page(lv_obj_t* menu);
-    void create_name_page(lv_obj_t* menu);
 };

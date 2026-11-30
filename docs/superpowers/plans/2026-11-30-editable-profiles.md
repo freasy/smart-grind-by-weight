@@ -1,6 +1,6 @@
 # Plan: editable profile list on the device + MOKA 4 (ticket #2)
 
-Status: **implemented and device-tested on the Guition test bench (build 107, mock env); Waveshare build 105 compiles clean** · Branch `feature/editable-profiles` (worktree `.worktrees/editable-profiles`, on top of `main` a1cd672)
+Status: **fix round done; bench-tested on Guition (build 114, mock env); Waveshare build 115 compiles clean** · Branch `feature/editable-profiles` (worktree `.worktrees/editable-profiles`, on top of `main` 308ab47)
 
 ## 1. What exists today (verified in code)
 
@@ -117,3 +117,24 @@ Not touched: `display_manager*`, `touch_driver*`, `platformio.ini`.
 2. Profiles menu: list, profile page, weight/time edit, delete, add.
 3. Keyboard rename.
 4. BLE info + Streamlit + docs.
+
+## 9. Fix round after review (2026-11-30)
+
+Scope chosen by the user: blockers I1, I3, I4 and safety nits #1, #2, #3, #5. QWERTY keyboard unchanged (I2).
+
+| Item | Change |
+|---|---|
+| I1 memory | Name page (text field + keyboard) created when opened, deleted after leaving; list rows freed after leaving the list (deferred with `lv_async_call`). No PSRAM malloc steering on the Waveshare. Permanent `[HEAP]` log lines (internal + PSRAM free) at boot, around the editor pages and at the end of a grind |
+| I3 storage | Blob v2 with self-describing header (version, header size, entry size, count); readers take the known prefix of each entry. An unreadable blob is copied to `profiles_bak` before the list is rebuilt. Next id kept in its own key `prof_next` |
+| #1 | Selection in its own key `prof_sel`; a swipe no longer rewrites the list |
+| #2 | NVS write failures are logged |
+| #3 | Profile names never widen their parent (ready, edit, grind screens, menu header, list rows); ready tab pages are not scrollable |
+| #5 | Timeout per mode: weight 60 s, time = target + 15 s; `GRIND_TIMEOUT_SEC` (75 s) only sizes the log buffers |
+
+Bench evidence (Guition, mock env, USB):
+- Upgrade from a1cd672 with a pre-release v1 blob present: list rebuilt from the legacy keys, v1 blob backed up (`backup 164 B`), values, selection and MOKA 4 confirmed by the user.
+- Rollback to a1cd672 shows the old values; re-upgrade logs `5 profiles (loaded) ... backup 164 B`, the edits made in the new firmware are kept.
+- Only some legacy keys present (weight0, weight2, profile): missing keys fall back to the factory defaults.
+- MOKA 4 weight mode 21.2 g (final 21.27 g) and time mode 32 s complete, logged with `profile=3`.
+- Memory at 8 profiles: list ~5.9 KB internal + ~10.9 KB PSRAM (~17 KB total, i.e. the Waveshare internal cost), keyboard page ~2.5 KB total; both freed on leave. Six open/close cycles return to identical free values (no leak). Lowest internal free seen on the bench: 9184 B.
+- PSRAM steering off on the Guition bench is not a usable proxy: the bench then fails at boot in BLE init (`BLE_INIT: Malloc failed`) before the editor exists.

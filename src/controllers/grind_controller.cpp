@@ -795,11 +795,18 @@ void GrindController::switch_phase(GrindPhase new_phase, const GrindLoopData& lo
 }
 
 
+uint32_t GrindController::get_timeout_ms() const {
+    if (session_descriptor.mode == GrindMode::TIME) {
+        return session_descriptor.target_time_ms + GRIND_TIMEOUT_TIME_MODE_MARGIN_SEC * 1000UL;
+    }
+    return GRIND_TIMEOUT_WEIGHT_MODE_SEC * 1000UL;
+}
+
 bool GrindController::check_timeout() const {
     // Calculate elapsed time excluding paused states (like PURGE_CONFIRM)
     unsigned long elapsed_ms = millis() - start_time;
     unsigned long active_time_ms = elapsed_ms - timeout_offset_ms;
-    return active_time_ms >= (GRIND_TIMEOUT_SEC * 1000);
+    return active_time_ms >= get_timeout_ms();
 }
 
 bool GrindController::is_active() const {

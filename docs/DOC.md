@@ -541,7 +541,7 @@ The system uses a **zero-shot learning algorithm** requiring no prior knowledge 
 
 1. **Initialization & Taring Phase**
    - Automatic tare on grind button press
-   - 75-second timeout from grind start to completion
+   - Timeout from grind start to completion: 60 s in weight mode, target time + 15 s in time mode
    - Noise-adaptive settling detection
 
 2. **Grinder Saturation Phase** (Weight mode only)
@@ -583,7 +583,7 @@ The latency value is automatically calibrated via **Auto-Tune Motor Response** (
 - Hardware-adaptive pulse control via runtime motor latency
 - Conservative approach: undershoots target, then corrects with bounded pulses
 - Mechanical instability detection with hysteresis and persistence
-- 75-second grind timeout protection with user acknowledgment requirement
+- Grind timeout protection (60 s in weight mode, target + 15 s in time mode) with user acknowledgment requirement
 
 ---
 

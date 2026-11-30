@@ -101,6 +101,7 @@ void ReadyScreen::rebuild_profiles(const char* const names[], int count) {
 }
 
 void ReadyScreen::create_profile_page(lv_obj_t* parent, int profile_index, const char* profile_name) {
+    lv_obj_clear_flag(parent, LV_OBJ_FLAG_SCROLLABLE);  // horizontal swipes belong to the tabview
     lv_obj_set_layout(parent, LV_LAYOUT_FLEX);
     lv_obj_set_flex_flow(parent, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(parent, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);

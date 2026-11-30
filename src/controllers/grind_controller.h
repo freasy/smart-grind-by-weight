@@ -272,6 +272,7 @@ private:
     void monitor_mechanical_instability(const GrindLoopData& loop_data);
 
     bool check_timeout() const;
+    uint32_t get_timeout_ms() const;  // per mode: fixed in weight mode, target + margin in time mode
     uint8_t get_current_phase_id() const;
     
     // UI event emission - thread-safe for Core 0

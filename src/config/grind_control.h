@@ -30,7 +30,9 @@ enum class GrinderPurgeMode {
 //------------------------------------------------------------------------------
 // Main accuracy and timeout settings
 #define GRIND_ACCURACY_TOLERANCE_G 0.03f                                  // Final target accuracy tolerance
-#define GRIND_TIMEOUT_SEC 75                                              // Maximum time for grind operation (incl. tare; leaves 15 s above USER_MAX_TARGET_TIME_S)
+#define GRIND_TIMEOUT_WEIGHT_MODE_SEC 60                                  // Weight mode: maximum time from grind start (incl. tare)
+#define GRIND_TIMEOUT_TIME_MODE_MARGIN_SEC 15                             // Time mode: timeout = target time + this margin (tare/settling)
+#define GRIND_TIMEOUT_SEC 75                                              // Longest possible timeout (max target time + margin); sizes the log buffers
 #define GRIND_MAX_PULSE_ATTEMPTS 10                                       // Maximum pulse corrections before stopping
 
 // Flow rate detection

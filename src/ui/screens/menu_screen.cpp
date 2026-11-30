@@ -92,6 +92,9 @@ void MenuScreen::create_menu_ui() {
         lv_obj_set_style_min_height(header_label, title_target_height, 0);
         lv_obj_set_style_pad_top(header_label, title_padding, 0);
         lv_obj_set_style_pad_bottom(header_label, title_padding, 0);
+        // Profile pages use the profile name as title: truncate instead of overflowing
+        lv_obj_set_flex_grow(header_label, 1);
+        lv_label_set_long_mode(header_label, LV_LABEL_LONG_DOT);
     }
     // Get and style the chevron first
     lv_obj_t* back_chevron = lv_menu_get_main_header_back_button(menu);

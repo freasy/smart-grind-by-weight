@@ -20,6 +20,8 @@ private:
     UIManager* ui_manager_;
     int selected_index_ = 0;
     bool upper_case_ = true;
+    bool list_cleanup_pending_ = false;
+    bool name_cleanup_pending_ = false;
 
     ProfileEditorPages* pages() const;
     lv_obj_t* menu() const;
@@ -35,6 +37,11 @@ private:
     void save_name();
     void go_back();
     void on_profiles_changed();
+    // Frees pages the user has left. Deferred to the next LVGL cycle because
+    // the event that left the page may still be running on one of its objects.
+    void schedule_cleanup();
+    static void list_cleanup_cb(void* user_data);
+    static void name_cleanup_cb(void* user_data);
 
     static void menu_page_changed_cb(lv_event_t* e);
     static void list_row_clicked_cb(lv_event_t* e);

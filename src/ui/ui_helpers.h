@@ -16,6 +16,9 @@ void set_label_text_float(lv_obj_t* label, float value, const char* unit = nullp
 
 lv_obj_t* create_profile_label(lv_obj_t* parent, lv_obj_t** profile_label, lv_obj_t** weight_label);
 
+// One-line, full-width, centered profile name that ends with "..." when too long.
+void style_profile_name_label(lv_obj_t* label);
+
 lv_obj_t* create_dual_button_row(lv_obj_t* parent, lv_obj_t** left_button, lv_obj_t** right_button, 
                                 const char* left_name, const char* right_name, 
                                 lv_color_t left_color = lv_color_hex(THEME_COLOR_NEUTRAL), 

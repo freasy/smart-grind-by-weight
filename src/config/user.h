@@ -31,7 +31,7 @@
 #define USER_MAX_TARGET_WEIGHT_G 1000.0f                                        // Maximum allowed target weight
 
 #define USER_MIN_TARGET_TIME_S 0.5f                                            // Minimum allowed target time
-#define USER_MAX_TARGET_TIME_S 60.0f                                           // Maximum allowed target time (keep below GRIND_TIMEOUT_SEC)
+#define USER_MAX_TARGET_TIME_S 60.0f                                           // Maximum allowed target time (time-mode timeout = target + GRIND_TIMEOUT_TIME_MODE_MARGIN_SEC)
 
 //------------------------------------------------------------------------------
 // WEIGHT/TIME ADJUSTMENTS

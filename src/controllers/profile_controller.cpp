@@ -4,8 +4,8 @@
 #include <stdio.h>
 #include <string.h>
 
-static_assert(USER_MAX_TARGET_TIME_S < GRIND_TIMEOUT_SEC,
-              "Maximum target time must leave room for tare/settling before the grind timeout");
+static_assert(USER_MAX_TARGET_TIME_S + GRIND_TIMEOUT_TIME_MODE_MARGIN_SEC <= GRIND_TIMEOUT_SEC,
+              "GRIND_TIMEOUT_SEC sizes the log buffers and must cover the longest time-mode grind");
 static_assert(USER_PROFILE_MAX_COUNT >= 4, "Default profile list needs at least 4 slots");
 
 namespace {
@@ -23,15 +23,46 @@ void ProfileController::init(Preferences* prefs) {
 }
 
 void ProfileController::load_profiles() {
-    if (!profile_store::load(*preferences, list)) {
+    const profile_store::LoadResult result = profile_store::load_list(*preferences, list);
+    const bool rebuilt = (result != profile_store::LoadResult::OK);
+    if (rebuilt) {
+        if (result == profile_store::LoadResult::UNPARSABLE) {
+            profile_store::backup_blob(*preferences);  // never overwrite data we cannot read
+        }
         // First boot of this firmware (or unreadable data): migrate the legacy
-        // 3-slot layout and add MOKA 4, then persist the new layout.
+        // 3-slot layout and add MOKA 4.
         profile_store::build_initial(*preferences, list);
-        sanitize_loaded_list();
-        save_profiles();
     } else {
-        sanitize_loaded_list();
+        list.current_index = profile_store::load_selection(*preferences);
     }
+
+    // Ids handed out before (stored separately) must not be reused, even when
+    // the list itself had to be rebuilt.
+    uint8_t next_id = profile_store::load_next_id(*preferences, list.next_id);
+    for (uint8_t i = 0; i < list.count; ++i) {
+        if (list.entries[i].id >= next_id && list.entries[i].id < UINT8_MAX) {
+            next_id = list.entries[i].id + 1;
+        }
+    }
+    list.next_id = next_id;
+
+    sanitize_loaded_list();
+
+    if (rebuilt) {
+        save_profiles();
+        profile_store::save_selection(*preferences, list.current_index);
+        profile_store::save_next_id(*preferences, list.next_id);
+    }
+
+    const char* source = "loaded";
+    if (result == profile_store::LoadResult::MISSING) {
+        source = "migrated from the legacy keys";
+    } else if (result == profile_store::LoadResult::UNPARSABLE) {
+        source = "rebuilt, unreadable list backed up";
+    }
+    LOG_BLE("[PROFILES] %u profiles (%s), selected %u, next id %u, backup %u B\n",
+            list.count, source, list.current_index, list.next_id,
+            static_cast<unsigned>(profile_store::backup_size(*preferences)));
 
     int stored_mode = preferences->getInt("grind_mode", static_cast<int>(GrindMode::WEIGHT));
     current_grind_mode = static_cast<GrindMode>(stored_mode);
@@ -66,7 +97,7 @@ void ProfileController::sanitize_loaded_list() {
 }
 
 void ProfileController::save_profiles() {
-    profile_store::save(*preferences, list);
+    profile_store::save_list(*preferences, list);
 }
 
 bool ProfileController::is_id_in_use(uint8_t id) const {
@@ -85,6 +116,7 @@ uint8_t ProfileController::allocate_id() {
         ++id;
     }
     list.next_id = static_cast<uint8_t>(id + 1);
+    profile_store::save_next_id(*preferences, list.next_id);
     return id;
 }
 
@@ -168,6 +200,7 @@ bool ProfileController::delete_profile(int index) {
     }
 
     save_profiles();
+    profile_store::save_selection(*preferences, list.current_index);
     return true;
 }
 
@@ -187,7 +220,7 @@ bool ProfileController::rename_profile(int index, const char* name) {
 void ProfileController::set_current_profile(int index) {
     if (is_index_valid(index) && index != list.current_index) {
         list.current_index = static_cast<uint8_t>(index);
-        save_profiles();
+        profile_store::save_selection(*preferences, list.current_index);  // small key, not the whole list
     }
 }
 

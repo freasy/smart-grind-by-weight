@@ -4,6 +4,7 @@
 #include <string.h>
 #include "../../config/constants.h"
 #include "../screens/profile_editor_pages.h"
+#include "../../system/heap_log.h"
 #include "../ui_manager.h"
 
 namespace {
@@ -45,7 +46,6 @@ void ProfileEditorController::register_events() {
     lv_obj_add_event_cb(editor->get_weight_row(), weight_row_clicked_cb, LV_EVENT_CLICKED, this);
     lv_obj_add_event_cb(editor->get_time_row(), time_row_clicked_cb, LV_EVENT_CLICKED, this);
     lv_obj_add_event_cb(editor->get_delete_button(), delete_clicked_cb, LV_EVENT_CLICKED, this);
-    lv_obj_add_event_cb(editor->get_keyboard(), keyboard_cb, LV_EVENT_VALUE_CHANGED, this);
 }
 
 void ProfileEditorController::refresh_visible_page() {
@@ -58,6 +58,41 @@ void ProfileEditorController::refresh_visible_page() {
     } else if (current == pages()->get_detail_page()) {
         populate_detail();
     }
+    schedule_cleanup();
+}
+
+void ProfileEditorController::schedule_cleanup() {
+    lv_obj_t* current = lv_menu_get_cur_main_page(menu());
+    if (current != pages()->get_list_page() && pages()->has_list_rows() && !list_cleanup_pending_) {
+        list_cleanup_pending_ = true;
+        lv_async_call(list_cleanup_cb, this);
+    }
+    if (current != pages()->get_name_page() && pages()->has_name_page() && !name_cleanup_pending_) {
+        name_cleanup_pending_ = true;
+        lv_async_call(name_cleanup_cb, this);
+    }
+}
+
+void ProfileEditorController::list_cleanup_cb(void* user_data) {
+    auto* controller = static_cast<ProfileEditorController*>(user_data);
+    controller->list_cleanup_pending_ = false;
+    ProfileEditorPages* editor = controller->pages();
+    if (lv_menu_get_cur_main_page(controller->menu()) == editor->get_list_page()) {
+        return;  // shown again in the meantime
+    }
+    editor->clear_list();
+    log_internal_heap("profile list closed");
+}
+
+void ProfileEditorController::name_cleanup_cb(void* user_data) {
+    auto* controller = static_cast<ProfileEditorController*>(user_data);
+    controller->name_cleanup_pending_ = false;
+    ProfileEditorPages* editor = controller->pages();
+    if (!editor->has_name_page() || lv_menu_get_cur_main_page(controller->menu()) == editor->get_name_page()) {
+        return;
+    }
+    editor->destroy_name_page();
+    log_internal_heap("name keyboard closed");
 }
 
 void ProfileEditorController::populate_list() {
@@ -82,6 +117,7 @@ void ProfileEditorController::populate_list() {
     if (lv_obj_t* add_button = pages()->get_add_button()) {
         lv_obj_add_event_cb(add_button, add_clicked_cb, LV_EVENT_CLICKED, this);
     }
+    log_internal_heap("profile list opened");
 }
 
 void ProfileEditorController::populate_detail() {
@@ -102,10 +138,15 @@ void ProfileEditorController::open_profile(int index) {
 }
 
 void ProfileEditorController::open_name_editor() {
+    if (!pages()->has_name_page()) {
+        pages()->create_name_page();
+        lv_obj_add_event_cb(pages()->get_keyboard(), keyboard_cb, LV_EVENT_VALUE_CHANGED, this);
+    }
     upper_case_ = true;
     pages()->set_keyboard_upper_case(upper_case_);
     pages()->prepare_name_editor(ui_manager_->profile_controller->get_profile_name(selected_index_));
     lv_menu_set_page(menu(), pages()->get_name_page());
+    log_internal_heap("name keyboard opened");
 }
 
 void ProfileEditorController::edit_target(GrindMode mode) {

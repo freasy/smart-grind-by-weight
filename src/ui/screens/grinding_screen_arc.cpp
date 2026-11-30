@@ -1,6 +1,7 @@
 #include "grinding_screen_arc.h"
 #include <Arduino.h>
 #include "../../config/constants.h"
+#include "../ui_helpers.h"
 
 void GrindingScreenArc::create() {
     screen = lv_obj_create(lv_scr_act());
@@ -22,6 +23,7 @@ void GrindingScreenArc::create() {
     lv_label_set_text(profile_label, "DOUBLE");
     lv_obj_set_style_text_font(profile_label, &lv_font_montserrat_32, 0);
     lv_obj_set_style_text_color(profile_label, lv_color_hex(THEME_COLOR_SECONDARY), 0);
+    style_profile_name_label(profile_label);
 
     // Target weight label
     target_label = lv_label_create(screen);

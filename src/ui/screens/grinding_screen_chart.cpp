@@ -1,6 +1,7 @@
 #include "grinding_screen_chart.h"
 #include <Arduino.h>
 #include "../../config/constants.h"
+#include "../ui_helpers.h"
 #include <lvgl.h>
 #include <widgets/span/lv_span.h>
 
@@ -24,6 +25,7 @@ void GrindingScreenChart::create() {
     lv_label_set_text(profile_label, "DOUBLE");
     lv_obj_set_style_text_font(profile_label, &lv_font_montserrat_32, 0);
     lv_obj_set_style_text_color(profile_label, lv_color_hex(THEME_COLOR_SECONDARY), 0);
+    style_profile_name_label(profile_label);
 
     // Create chart - use full screen width
     chart = lv_chart_create(screen);

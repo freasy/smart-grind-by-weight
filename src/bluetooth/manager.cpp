@@ -1255,7 +1255,9 @@ void BluetoothManager::generate_diagnostic_report() {
     snprintf(buf, sizeof(buf),
         "[COMPILE-TIME PARAMETERS - GRIND_CONTROL.H PART 1]\n"
         "  GRIND_ACCURACY_TOLERANCE_G: %.3f\n"
-        "  GRIND_TIMEOUT_SEC: %d\n"
+        "  GRIND_TIMEOUT_WEIGHT_MODE_SEC: %d\n"
+        "  GRIND_TIMEOUT_TIME_MODE_MARGIN_SEC: %d\n"
+        "  GRIND_TIMEOUT_SEC (max): %d\n"
         "  GRIND_MAX_PULSE_ATTEMPTS: %d\n"
         "  GRIND_FLOW_DETECTION_THRESHOLD_GPS: %.1f\n"
         "  GRIND_UNDERSHOOT_TARGET_G: %.1f\n"
@@ -1264,6 +1266,8 @@ void BluetoothManager::generate_diagnostic_report() {
         "  GRIND_TIME_PULSE_DURATION_MS: %d\n"
         "\n",
         GRIND_ACCURACY_TOLERANCE_G,
+        GRIND_TIMEOUT_WEIGHT_MODE_SEC,
+        GRIND_TIMEOUT_TIME_MODE_MARGIN_SEC,
         GRIND_TIMEOUT_SEC,
         GRIND_MAX_PULSE_ATTEMPTS,
         GRIND_FLOW_DETECTION_THRESHOLD_GPS,

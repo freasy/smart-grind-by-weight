@@ -45,7 +45,7 @@ python3 tools/grinder.py analyze
 - Standard phases: IDLE, INITIALIZING, SETUP, TARING, TARE_CONFIRM, PRIME, PRIME_SETTLING, PREDICTIVE, PULSE_DECISION, PULSE_EXECUTE, PULSE_SETTLING, FINAL_SETTLING, TIME_GRINDING, COMPLETED, TIMEOUT
 - `TIME_ADDITIONAL_PULSE` - Dedicated phase for post-completion additional grinding pulses in time mode
 - `PURGE_CONFIRM` - Pauses after chute operation (in Purge mode) to allow user to discard grinds before continuing to main grind
-- **Timeout**: 75-second maximum from grind start (`GRIND_TIMEOUT_SEC`, includes taring, paused during PURGE_CONFIRM), auto-stops and requires user acknowledgment
+- **Timeout** (from grind start, includes taring, paused during PURGE_CONFIRM): weight mode 60 s (`GRIND_TIMEOUT_WEIGHT_MODE_SEC`), time mode target + 15 s (`GRIND_TIMEOUT_TIME_MODE_MARGIN_SEC`); `GRIND_TIMEOUT_SEC` (75 s) is the longest possible timeout and sizes the log buffers. Auto-stops and requires user acknowledgment
 
 **Grinder Purge/Prime:**
 - **Always runs** before weight-mode grinding to saturate the grinder for accurate latency detection
@@ -70,10 +70,11 @@ python3 tools/grinder.py analyze
 - **List**: 1-8 profiles (`USER_PROFILE_MAX_COUNT`); add (copies the selected profile's targets, opens the keyboard), rename, edit weight/time (shared EDIT screen via `UIManager::begin_profile_edit`), delete (confirmation; the last profile cannot be deleted)
 - **Defaults**: SINGLE 9 g / 5 s, DOUBLE 18 g / 10 s, CUSTOM 21.5 g / 12 s, MOKA 4 21.2 g / 32 s
 - **Names**: up to 10 characters (A-Z, a-z, 0-9, space), entered with a phone-style keyboard (number row, QWERTY, shift, backspace, space, OK; key popovers)
-- **Limits**: weight 5-1000 g, time 0.5-60 s (`USER_MAX_TARGET_TIME_S` must stay below `GRIND_TIMEOUT_SEC`, enforced by a static_assert)
+- **Limits**: weight 5-1000 g, time 0.5-60 s (`USER_MAX_TARGET_TIME_S` + time-mode margin must fit `GRIND_TIMEOUT_SEC`, enforced by a static_assert)
 - **Stable ids**: each profile has a uint8 `id` that grind logs store as `profile_id` (factory ids SINGLE=0, DOUBLE=1, CUSTOM=2, MOKA 4=3; new profiles get the next free id). BLE `info` lists id → name; Streamlit shows unknown ids as "Profile <id>"
 - **Ready screen**: one tab per profile in list order, MENU tab last, page dots at the bottom; the MENU tab index equals the profile count (`UIManager::menu_tab_index()`)
-- **Storage**: NVS namespace `grinder`, versioned blob key `profiles`. The legacy keys `profile`, `weight0-2`, `time0-2` are migrated once on first boot and left untouched
+- **Storage** (NVS namespace `grinder`, see `profile_store.h`): `profiles` = self-describing blob (header: version, header size, entry size, count; readers skip unknown appended fields), `prof_sel` = selected index (own key, so a swipe does not rewrite the list), `prof_next` = next id (survives a list rebuild so logged ids are not reused). A blob this firmware cannot parse is copied to `profiles_bak` before the list is rebuilt. The legacy keys `profile`, `weight0-2`, `time0-2` are migrated once on first boot and left untouched (an older firmware still reads them, but does not see edits made in the new firmware)
+- **Memory**: on the Waveshare board LVGL objects use internal RAM. The profile list rows exist only while the list is shown; the name page (text field + keyboard) is created when opened and deleted after leaving. `[HEAP]` log lines (`log_internal_heap`) report free internal RAM at boot, around the editor pages and at the end of a grind
 - **Lifetime stats**: the Single/Double/Custom shot counters are weight buckets (≤10 g / ≤22 g / more), not profile-based
 
 **Color Scheme (RGB565):**

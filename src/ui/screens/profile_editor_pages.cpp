@@ -6,6 +6,7 @@ namespace {
 
 constexpr int32_t kRowWidthPx = 260;
 constexpr int32_t kRowMarginPx = 10;
+constexpr int32_t kListNameWidthPx = 180;  // row content minus chevron; longer names end with "..."
 constexpr int32_t kNameFieldHeightPx = 56;
 constexpr int32_t kKeyboardHeightPx = 290;
 
@@ -129,9 +130,9 @@ void format_targets(char* buffer, size_t size, float weight, float time_seconds)
 }  // namespace
 
 void ProfileEditorPages::create(lv_obj_t* menu) {
+    menu_ = menu;
     create_list_page(menu);
     create_detail_page(menu);
-    create_name_page(menu);
 }
 
 void ProfileEditorPages::create_list_page(lv_obj_t* menu) {
@@ -139,12 +140,18 @@ void ProfileEditorPages::create_list_page(lv_obj_t* menu) {
     setup_page(list_page_);
 }
 
-void ProfileEditorPages::populate_list(const ProfileEditorItem items[], int count, bool can_add) {
+void ProfileEditorPages::clear_list() {
     lv_obj_clean(list_page_);
     for (int i = 0; i < USER_PROFILE_MAX_COUNT; ++i) {
         list_rows_[i] = nullptr;
     }
     add_button_ = nullptr;
+    list_populated_ = false;
+}
+
+void ProfileEditorPages::populate_list(const ProfileEditorItem items[], int count, bool can_add) {
+    clear_list();
+    list_populated_ = true;
 
     create_description(list_page_, "Swipe on the main screen to pick one. Tap to edit.");
 
@@ -173,6 +180,8 @@ void ProfileEditorPages::populate_list(const ProfileEditorItem items[], int coun
 
         lv_obj_t* name_label = lv_label_create(text_column);
         lv_label_set_text(name_label, items[i].name);
+        lv_obj_set_width(name_label, kListNameWidthPx);
+        lv_label_set_long_mode(name_label, LV_LABEL_LONG_DOT);
         lv_obj_set_style_text_color(name_label,
                                     lv_color_hex(items[i].selected ? THEME_COLOR_ACCENT : THEME_COLOR_TEXT_PRIMARY), 0);
 
@@ -237,8 +246,21 @@ void ProfileEditorPages::populate_detail(const ProfileEditorItem& item, bool can
     }
 }
 
-void ProfileEditorPages::create_name_page(lv_obj_t* menu) {
-    name_page_ = lv_menu_page_create(menu, "Name");
+void ProfileEditorPages::destroy_name_page() {
+    if (!name_page_) {
+        return;
+    }
+    lv_obj_delete(name_page_);  // also deletes the text field and keyboard
+    name_page_ = nullptr;
+    name_textarea_ = nullptr;
+    keyboard_ = nullptr;
+}
+
+lv_obj_t* ProfileEditorPages::create_name_page() {
+    if (name_page_) {
+        return name_page_;
+    }
+    name_page_ = lv_menu_page_create(menu_, "Name");
     lv_obj_set_layout(name_page_, LV_LAYOUT_FLEX);
     lv_obj_set_flex_flow(name_page_, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(name_page_, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -285,6 +307,7 @@ void ProfileEditorPages::create_name_page(lv_obj_t* menu) {
     lv_obj_set_style_bg_color(keyboard_, lv_color_hex(THEME_COLOR_ACCENT), LV_PART_ITEMS | LV_STATE_PRESSED);
     lv_obj_set_style_bg_color(keyboard_, lv_color_hex(THEME_COLOR_ACCENT), LV_PART_ITEMS | LV_STATE_CHECKED);
     set_keyboard_upper_case(true);
+    return name_page_;
 }
 
 void ProfileEditorPages::prepare_name_editor(const char* name) {

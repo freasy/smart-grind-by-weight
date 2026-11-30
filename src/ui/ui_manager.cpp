@@ -6,6 +6,7 @@
 #include "screens/calibration_screen.h"
 #include "../logging/grind_logging.h"
 #include "../controllers/grind_mode_traits.h"
+#include "../system/heap_log.h"
 #include <utility>
 // Static instance pointer for grind event callbacks
 UIManager* UIManager::instance = nullptr;
@@ -229,10 +230,12 @@ void UIManager::switch_to_state(UIState new_state) {
 
         case UIState::GRIND_COMPLETE:
             grinding_screen.show();
+            log_internal_heap("grind complete");
             break;
 
         case UIState::GRIND_TIMEOUT:
             grinding_screen.show();
+            log_internal_heap("grind timeout");
             break;
 
         case UIState::MENU:

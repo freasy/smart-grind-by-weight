@@ -58,6 +58,15 @@ void set_label_text_float(lv_obj_t* label, float value, const char* unit) {
     lv_label_set_text(label, buf);
 }
 
+void style_profile_name_label(lv_obj_t* label) {
+    // User-entered names can be wider than the screen (10 x "W" is ~360 px in
+    // Montserrat 32): keep them on one line and end them with "..." instead of
+    // letting the label widen its parent (which would scroll sideways and eat swipes).
+    lv_obj_set_width(label, LV_PCT(100));
+    lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
+}
+
 lv_obj_t* create_profile_label(lv_obj_t* parent, lv_obj_t** profile_label, lv_obj_t** weight_label){
     lv_obj_t* label_container = lv_obj_create(parent);
     lv_obj_set_size(label_container, LV_PCT(100), LV_SIZE_CONTENT);
@@ -75,6 +84,7 @@ lv_obj_t* create_profile_label(lv_obj_t* parent, lv_obj_t** profile_label, lv_ob
     lv_label_set_text(*profile_label, "DOUBLE");
     lv_obj_set_style_text_font(*profile_label, &lv_font_montserrat_32, 0);
     lv_obj_set_style_text_color(*profile_label, lv_color_hex(THEME_COLOR_SECONDARY), 0);
+    style_profile_name_label(*profile_label);
     
     *weight_label = lv_label_create(label_container);
     lv_label_set_text(*weight_label, "18.0g");

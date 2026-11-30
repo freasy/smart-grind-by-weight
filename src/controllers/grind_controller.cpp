@@ -112,7 +112,11 @@ void GrindController::start_grind(float target, uint32_t time_ms, GrindMode grin
     LOG_BLE("[%lums CONTROLLER] start_grind() called with target=%.1fg, time=%lums, mode=%s\n",
             millis(), target, (unsigned long)time_ms, grind_mode == GrindMode::TIME ? "TIME" : "WEIGHT");
     if (!weight_sensor || !grinder) return;
-    if (weight_sensor->has_hardware_fault()) {
+    if (!load_cell_installed_ && grind_mode != GrindMode::TIME) {
+        LOG_BLE("ERROR: Cannot start a weight grind without a load cell (time-only mode)\n");
+        return;
+    }
+    if (load_cell_installed_ && weight_sensor->has_hardware_fault()) {
         LOG_BLE("ERROR: Cannot start grind - load cell hardware fault detected (%d)\n",
                 static_cast<int>(weight_sensor->get_hardware_fault()));
         return;
@@ -291,11 +295,13 @@ void GrindController::update() {
     GrindLoopData loop_data = {};
     loop_data.now = now;
     loop_data.timestamp_ms = now - start_time;  // Relative to session start
-    loop_data.current_weight = weight_sensor ? weight_sensor->get_weight_low_latency() : 0.0f;
-    loop_data.display_weight = weight_sensor ? weight_sensor->get_display_weight() : 0.0f;
+    // Without a load cell nothing is sampled: all weight values stay 0.
+    const bool read_weight = weight_sensor && load_cell_installed_;
+    loop_data.current_weight = read_weight ? weight_sensor->get_weight_low_latency() : 0.0f;
+    loop_data.display_weight = read_weight ? weight_sensor->get_display_weight() : 0.0f;
     loop_data.motor_is_on = grinder ? (grinder->is_grinding() ? 1 : 0) : 0;
     loop_data.phase_id = get_current_phase_id();
-    loop_data.flow_rate = weight_sensor ? weight_sensor->get_flow_rate() : 0.0f;
+    loop_data.flow_rate = read_weight ? weight_sensor->get_flow_rate() : 0.0f;
     loop_data.weight_delta = loop_data.current_weight - last_logged_weight;
 
     if (control_loop_paused_) {
@@ -323,7 +329,7 @@ void GrindController::update() {
             
         case GrindPhase::SETUP: {
             // Snapshot pre-tare weight so we can log the initial Cup state
-            float pre_tare_weight = weight_sensor ? weight_sensor->get_weight_low_latency() : 0.0f;
+            float pre_tare_weight = read_weight ? weight_sensor->get_weight_low_latency() : 0.0f;
 
             // Start logging immediately (synchronous PSRAM setup only)
             grind_logger.start_grind_session(session_descriptor, pre_tare_weight);
@@ -334,7 +340,14 @@ void GrindController::update() {
                 event_in_progress.event_flags |= GRIND_EVENT_FLAG_TIME_MODE;
             }
 
-            switch_phase(GrindPhase::TARING, loop_data);
+            if (!load_cell_installed_) {
+                // Time-only mode: nothing to tare or settle, grind right away.
+                grinder->start();
+                time_grind_start_ms = loop_data.now;
+                switch_phase(GrindPhase::TIME_GRINDING, loop_data);
+            } else {
+                switch_phase(GrindPhase::TARING, loop_data);
+            }
             break;
         }
             
@@ -463,8 +476,12 @@ void GrindController::update() {
             break;
 
         case GrindPhase::FINAL_SETTLING:
+            if (!load_cell_installed_) {
+                final_weight = 0.0f;  // time-only mode: nothing to weigh
+                switch_phase(GrindPhase::COMPLETED, loop_data);
+            }
             // Wait for weight to settle with precision settling window
-            if (weight_sensor->check_settling_complete(GRIND_SCALE_PRECISION_SETTLING_TIME_MS)) {
+            else if (weight_sensor->check_settling_complete(GRIND_SCALE_PRECISION_SETTLING_TIME_MS)) {
                 final_measurement(loop_data);
             }
             break;
@@ -550,7 +567,8 @@ void GrindController::update() {
 
     // Check for negative weight failsafe after TARE_CONFIRM phase during active grinding
     // Only check after motor has settled to avoid false positives from startup transients
-    if (phase != GrindPhase::COMPLETED && phase != GrindPhase::TIMEOUT &&
+    if (load_cell_installed_ &&
+        phase != GrindPhase::COMPLETED && phase != GrindPhase::TIMEOUT &&
         phase != GrindPhase::IDLE && phase != GrindPhase::INITIALIZING &&
         phase != GrindPhase::SETUP && phase != GrindPhase::TARING &&
         phase != GrindPhase::TARE_CONFIRM &&
@@ -597,8 +615,8 @@ void GrindController::reset_mechanical_anomaly_count() {
 }
 
 void GrindController::monitor_mechanical_instability(const GrindLoopData& loop_data) {
-    // Only monitor during active grinding with motor running
-    bool grinding_active = grinder && grinder->is_grinding();
+    // Only monitor during active grinding with motor running (and with a load cell)
+    bool grinding_active = load_cell_installed_ && grinder && grinder->is_grinding();
     if (!grinding_active) {
         mechanical_monitor_initialized_ = false;
         return;

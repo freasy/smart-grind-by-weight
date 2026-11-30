@@ -174,6 +174,8 @@ private:
 
     DiagnosticsController* diagnostics_controller_ = nullptr;
 
+    bool load_cell_installed_ = true;
+
     // Motor response latency - runtime configurable
     float motor_response_latency_ms;
 
@@ -250,6 +252,10 @@ public:
     void reset_mechanical_anomaly_count();
 
     void set_diagnostics_controller(DiagnosticsController* diagnostics) { diagnostics_controller_ = diagnostics; }
+    // Without a load cell (time-only mode) a grind skips tare, settling and all
+    // weight checks: the motor starts at once and stops at the target time.
+    void set_load_cell_installed(bool installed) { load_cell_installed_ = installed; }
+    bool has_load_cell() const { return load_cell_installed_; }
 
     // Motor response latency accessors
     float get_motor_response_latency() const { return motor_response_latency_ms; }

@@ -72,6 +72,7 @@ void setup() {
     profile_controller.set_time_only(!hardware_manager.has_load_cell());
     statistics_manager.init(hardware_manager.get_preferences());
     grind_controller.init(hardware_manager.get_load_cell(), hardware_manager.get_grinder(), hardware_manager.get_preferences());
+    grind_controller.set_load_cell_installed(hardware_manager.has_load_cell());
     
     // Set up the reference so HardwareManager can query GrindController state
     hardware_manager.set_grind_controller(&grind_controller);

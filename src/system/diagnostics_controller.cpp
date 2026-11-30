@@ -16,6 +16,9 @@ void DiagnosticsController::init(HardwareManager* hw_mgr) {
 void DiagnosticsController::update(HardwareManager* hw_mgr, GrindController* grind_ctrl, uint32_t uptime_ms) {
     if (!hw_mgr) return;
 
+    // Without a load cell (time-only mode) none of the load-cell checks apply.
+    if (!hw_mgr->has_load_cell()) return;
+
     WeightSensor* sensor = hw_mgr->get_weight_sensor();
     if (!sensor) return;
 

@@ -379,6 +379,11 @@ void MenuScreen::create_grind_mode_page(lv_obj_t* parent) {
     lv_obj_set_scroll_dir(parent, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(parent, LV_SCROLLBAR_MODE_AUTO);
 
+    // Load cell: off turns the grinder into a time-only grinder (applied after a restart)
+    create_separator(parent, "Load Cell");
+    create_description_label(parent, "Turn off for a grinder without a scale: it then grinds by time only. Applies after a restart.");
+    create_toggle_row(parent, "Installed", &load_cell_toggle);
+
     // Mode Selection separator/label
     create_separator(parent, "Mode Selection");
 
@@ -447,6 +452,10 @@ void MenuScreen::create_grind_mode_page(lv_obj_t* parent) {
 
     // Register events for the toggles (done here because widgets are created lazily)
     using ET = EventBridgeLVGL::EventType;
+    if (load_cell_toggle) {
+        lv_obj_add_event_cb(load_cell_toggle, EventBridgeLVGL::dispatch_event, LV_EVENT_VALUE_CHANGED,
+                           reinterpret_cast<void*>(static_cast<intptr_t>(ET::LOAD_CELL_TOGGLE)));
+    }
     if (grind_mode_swipe_toggle) {
         lv_obj_add_event_cb(grind_mode_swipe_toggle, EventBridgeLVGL::dispatch_event, LV_EVENT_VALUE_CHANGED,
                            reinterpret_cast<void*>(static_cast<intptr_t>(ET::GRIND_MODE_SWIPE_TOGGLE)));
@@ -1177,6 +1186,15 @@ void MenuScreen::update_grind_mode_toggles() {
 
     if (grind_mode_radio_group) {
         radio_button_group_set_selection(grind_mode_radio_group, mode_index);
+    }
+
+    // Shows the setting in effect (a change only applies after the restart it asks for)
+    if (load_cell_toggle && hardware_manager) {
+        if (hardware_manager->has_load_cell()) {
+            lv_obj_add_state(load_cell_toggle, LV_STATE_CHECKED);
+        } else {
+            lv_obj_clear_state(load_cell_toggle, LV_STATE_CHECKED);
+        }
     }
 
     if (grind_mode_swipe_toggle) {

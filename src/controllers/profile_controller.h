@@ -16,7 +16,8 @@
 class ProfileController {
 private:
     ProfileList list;
-    GrindMode current_grind_mode;
+    GrindMode current_grind_mode;  // the stored choice (key "grind_mode")
+    bool time_only = false;        // no load cell: the effective mode is always TIME
     Preferences* preferences;
 
     bool is_index_valid(int index) const { return index >= 0 && index < list.count; }
@@ -76,7 +77,13 @@ public:
     float clamp_time(float seconds) const;
 
     // Grind mode persistence methods
+    // Time-only mode (no load cell): the effective grind mode is TIME and mode
+    // changes are ignored. The stored mode is kept and applies again once a load
+    // cell is installed.
+    void set_time_only(bool enabled) { time_only = enabled; }
+    bool is_time_only() const { return time_only; }
+
     void set_grind_mode(GrindMode mode);
-    GrindMode get_grind_mode() const { return current_grind_mode; }
+    GrindMode get_grind_mode() const { return time_only ? GrindMode::TIME : current_grind_mode; }
     void save_grind_mode();
 };

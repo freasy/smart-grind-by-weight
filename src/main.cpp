@@ -69,6 +69,7 @@ void setup() {
     
     hardware_manager.init();
     profile_controller.init(hardware_manager.get_preferences());
+    profile_controller.set_time_only(!hardware_manager.has_load_cell());
     statistics_manager.init(hardware_manager.get_preferences());
     grind_controller.init(hardware_manager.get_load_cell(), hardware_manager.get_grinder(), hardware_manager.get_preferences());
     
@@ -81,8 +82,9 @@ void setup() {
     String failed_ota_build = bluetooth_manager.check_ota_failure_after_boot();
     bool ota_failed = !failed_ota_build.isEmpty();
 
-    // Check calibration status to determine initial screen
-    bool is_calibrated = hardware_manager.get_weight_sensor()->is_calibrated();
+    // Check calibration status to determine initial screen (only matters with a load cell)
+    bool is_calibrated = !hardware_manager.has_load_cell() ||
+                         hardware_manager.get_weight_sensor()->is_calibrated();
 
     if (ota_failed) {
         LOG_BLE("BOOT: Starting in OTA failure state for expected build %s\n", failed_ota_build.c_str());

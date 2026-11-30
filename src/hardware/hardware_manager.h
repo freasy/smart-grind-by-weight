@@ -15,10 +15,18 @@ private:
     Preferences preferences;
     AutoTuneController autotune_controller;
     bool initialized;
+    bool load_cell_installed = true;
     GrindController* grind_controller; // Reference to get grinding state
     
 public:
     void init();
+
+    // "Load cell installed" setting (Menu → Grind Settings). Read once at boot:
+    // without a load cell the firmware runs in time-only mode, does not start
+    // the weight sampling task and skips calibration and load-cell diagnostics.
+    bool has_load_cell() const { return load_cell_installed; }
+    // Stores the setting; it takes effect after the next restart.
+    bool save_load_cell_installed(bool installed);
     void update();
     void set_grind_controller(GrindController* gc) {
         grind_controller = gc;

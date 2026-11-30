@@ -119,7 +119,9 @@ void TaskManager::cleanup_queues() {
 bool TaskManager::create_all_tasks() {
     // Create tasks in order of priority (highest to lowest)
     
-    if (!create_weight_sampling_task()) {
+    if (!hardware_manager->has_load_cell()) {
+        LOG_BLE("Weight Sampling Task skipped (no load cell: time-only mode)\n");
+    } else if (!create_weight_sampling_task()) {
         LOG_BLE("ERROR: Failed to create weight sampling task\n");
         return false;
     }
@@ -345,7 +347,7 @@ bool TaskManager::validate_hardware_ready() const {
     bool weight_task_ready = weight_sampling_task.validate_hardware_ready();
     bool grind_task_ready = grind_control_task.validate_hardware_ready();
     
-    if (!weight_task_ready) {
+    if (!weight_task_ready && hardware_manager->has_load_cell()) {
         LOG_BLE("TaskManager validation: WeightSamplingTask dependencies not ready\n");
         return false;
     }
@@ -529,8 +531,11 @@ void TaskManager::print_task_heartbeat(int task_index, const char* task_name) co
 }
 
 bool TaskManager::are_tasks_healthy() const {
+    // Without a load cell (time-only mode) the weight sampling task is never created.
+    const bool weight_task_ok = task_handles.weight_sampling_task ||
+                                (hardware_manager && !hardware_manager->has_load_cell());
     return tasks_initialized && 
-           task_handles.weight_sampling_task && 
+           weight_task_ok && 
            task_handles.grind_control_task &&
            task_handles.ui_render_task &&
            task_handles.bluetooth_task &&
@@ -542,7 +547,9 @@ void TaskManager::print_task_status() const {
     LOG_BLE("Tasks initialized: %s\n", tasks_initialized ? "YES" : "NO");
     LOG_BLE("OTA suspended: %s\n", ota_suspended ? "YES" : "NO");
     LOG_BLE("Task handles:\n");
-    LOG_BLE("  WeightSampling: %s\n", task_handles.weight_sampling_task ? "RUNNING" : "NULL");
+    const bool load_cell = hardware_manager && hardware_manager->has_load_cell();
+    LOG_BLE("  WeightSampling: %s\n",
+            task_handles.weight_sampling_task ? "RUNNING" : (load_cell ? "NULL" : "SKIPPED (no load cell)"));
     LOG_BLE("  GrindControl: %s\n", task_handles.grind_control_task ? "RUNNING" : "NULL");
     LOG_BLE("  UIRender: %s\n", task_handles.ui_render_task ? "RUNNING" : "NULL");
     LOG_BLE("  Bluetooth: %s\n", task_handles.bluetooth_task ? "RUNNING" : "NULL");

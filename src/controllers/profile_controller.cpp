@@ -290,6 +290,9 @@ float ProfileController::clamp_time(float seconds) const {
 }
 
 void ProfileController::set_grind_mode(GrindMode mode) {
+    if (time_only) {
+        return;  // only time mode exists without a load cell; keep the stored choice
+    }
     current_grind_mode = mode;
     save_grind_mode();
 }

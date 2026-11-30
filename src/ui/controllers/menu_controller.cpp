@@ -45,6 +45,7 @@ void MenuUIController::register_events() {
     EventBridgeLVGL::register_handler(ET::BLE_STARTUP_TOGGLE, [this](lv_event_t*) { handle_ble_startup_toggle(); });
     EventBridgeLVGL::register_handler(ET::LOGGING_TOGGLE, [this](lv_event_t*) { handle_logging_toggle(); });
 
+    EventBridgeLVGL::register_handler(ET::LOAD_CELL_TOGGLE, [this](lv_event_t*) { handle_load_cell_toggle(); });
     EventBridgeLVGL::register_handler(ET::GRIND_MODE_SWIPE_TOGGLE, [this](lv_event_t*) { handle_grind_mode_swipe_toggle(); });
     EventBridgeLVGL::register_handler(ET::GRIND_MODE_RADIO_BUTTON, [this](lv_event_t*) { handle_grind_mode_radio_button(); });
     EventBridgeLVGL::register_handler(ET::AUTO_START_TOGGLE, [this](lv_event_t*) { handle_auto_start_toggle(); });
@@ -329,6 +330,9 @@ void MenuUIController::handle_grind_mode_radio_button() {
 
     int selected_index = radio_button_group_get_selection(radio_group);
     if (selected_index < 0) return;
+    if (ui_manager_->profile_controller->is_time_only()) {
+        return;  // no load cell: the choice is shown greyed on Time
+    }
 
     GrindMode new_mode = (selected_index == 0) ? GrindMode::WEIGHT : GrindMode::TIME;
     ui_manager_->profile_controller->set_grind_mode(new_mode);
@@ -344,6 +348,40 @@ void MenuUIController::handle_grind_mode_radio_button() {
     }
 
     LOG_DEBUG_PRINTLN(selected_index == 0 ? "Grind mode set to WEIGHT via radio button" : "Grind mode set to TIME via radio button");
+}
+
+void MenuUIController::handle_load_cell_toggle() {
+    if (!ui_manager_ || !ui_manager_->hardware_manager) return;
+
+    auto* toggle = ui_manager_->menu_screen.get_load_cell_toggle();
+    if (!toggle) return;
+
+    const bool installed = lv_obj_has_state(toggle, LV_STATE_CHECKED);
+    if (installed == ui_manager_->hardware_manager->has_load_cell()) {
+        return;  // back to the setting in effect
+    }
+
+    const char* message = installed
+        ? "Use the load cell again?\n\nGrinding by weight, calibration and the scale features come back."
+          "\n\nThe grinder restarts."
+        : "Switch to time-only mode?\n\nFor a grinder without a load cell: it grinds by time only, "
+          "and the scale features are turned off.\n\nThe grinder restarts.";
+    ui_manager_->show_confirmation(
+        "LOAD CELL",
+        message,
+        "RESTART",
+        lv_color_hex(THEME_COLOR_ACCENT),
+        [this, installed]() {
+            if (!ui_manager_->hardware_manager->save_load_cell_installed(installed)) {
+                return_to_menu();  // not saved: the toggle shows the setting in effect again
+                return;
+            }
+            LOG_BLE("[LOAD_CELL] Setting changed to %s, restarting\n", installed ? "installed" : "not installed");
+            delay(100);
+            esp_restart();
+        },
+        "CANCEL",
+        [this]() { return_to_menu(); });  // the menu re-syncs the toggle when shown
 }
 
 void MenuUIController::handle_auto_start_toggle() {

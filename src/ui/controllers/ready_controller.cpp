@@ -92,6 +92,9 @@ void ReadyUIController::toggle_mode() {
     if (!ui_manager_ || ui_manager_->is_menu_tab_active()) {
         return;
     }
+    if (ui_manager_->profile_controller && ui_manager_->profile_controller->is_time_only()) {
+        return;  // no load cell: time mode only
+    }
 
     Preferences prefs;
     prefs.begin("swipe", true); // read-only

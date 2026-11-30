@@ -29,6 +29,7 @@ public:
     void handle_grind_mode_swipe_toggle();
     void handle_grind_mode_radio_button();
     void handle_auto_start_toggle();
+    void handle_load_cell_toggle();
     void handle_auto_return_toggle();
     void handle_grinder_purge_mode_radio_button();
     void handle_grinder_purge_amount_slider();

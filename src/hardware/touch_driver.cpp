@@ -1,3 +1,7 @@
+#include "../config/constants.h"
+
+#if !defined(HW_BOARD_GUITION_JC8048W550)  // Waveshare AMOLED backend
+
 #include "touch_driver.h"
 #include <Arduino.h>
 #include "esp_err.h"
@@ -119,3 +123,5 @@ uint32_t TouchDriver::get_ms_since_last_touch() const {
     if (!initialized || disabled) return 0;
     return millis() - last_touch_time;
 }
+
+#endif  // !HW_BOARD_GUITION_JC8048W550

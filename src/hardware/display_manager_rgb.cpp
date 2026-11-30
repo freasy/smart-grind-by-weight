@@ -1,0 +1,181 @@
+#include "../config/constants.h"
+
+#if defined(HW_BOARD_GUITION_JC8048W550)
+
+// Display backend for the Guition JC8048W550: 800x480 RGB-parallel panel,
+// double-buffered in PSRAM by RgbPanelDriver (tear-free). LVGL keeps the
+// 280x456 logical resolution of the Waveshare UI; RgbPanelDriver places (and,
+// for portrait mounting, turns) it centered on the panel and maps touch back.
+
+#include "display_manager.h"
+#include "../config/logging.h"
+#include <Arduino.h>
+#include <esp_heap_caps.h>
+#include <cmath>
+
+DisplayManager* g_display_manager = nullptr;
+
+namespace {
+constexpr size_t kDrawBufferRows = 40;  // 280 * 40 * 2 = 22,400 bytes (same as Waveshare)
+constexpr uint32_t kBacklightMaxDuty = (1u << HW_BACKLIGHT_PWM_RESOLUTION_BITS) - 1u;
+
+uint32_t brightness_to_duty(float brightness) {
+    const float perceptual = powf(brightness, HW_BACKLIGHT_GAMMA);
+    return static_cast<uint32_t>(lroundf(perceptual * static_cast<float>(kBacklightMaxDuty)));
+}
+
+}  // namespace
+
+void DisplayManager::init() {
+    g_display_manager = this;
+
+    // Keep LVGL's many small allocations out of internal RAM (see board header).
+    heap_caps_malloc_extmem_enable(HW_MALLOC_INTERNAL_BELOW_BYTES);
+
+    gfx_device = nullptr;  // Arduino_GFX is not used on this board
+    if (!rgb_panel.init()) {
+        LOG_BLE("[DISPLAY] ERROR: RGB panel init failed - display disabled\n");
+        return;
+    }
+
+    backlight_ready = ledcAttach(HW_BACKLIGHT_PIN, HW_BACKLIGHT_PWM_FREQ_HZ, HW_BACKLIGHT_PWM_RESOLUTION_BITS);
+    if (!backlight_ready) {
+        LOG_BLE("[DISPLAY] ERROR: Backlight PWM attach failed on GPIO%d\n", HW_BACKLIGHT_PIN);
+    }
+
+    lv_init();
+    lv_tick_set_cb(millis_cb);
+
+    screen_width = HW_DISPLAY_WIDTH_PX;
+    screen_height = HW_DISPLAY_HEIGHT_PX;
+    buffer_size = screen_width * kDrawBufferRows * sizeof(uint16_t);
+
+    // Render in internal RAM: LVGL's blending read-modify-writes the draw buffer,
+    // and doing that in PSRAM competes with the panel's PSRAM scan-out.
+    draw_buffer = static_cast<lv_color_t*>(
+        heap_caps_aligned_alloc(LV_DRAW_BUF_ALIGN, buffer_size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+    if (!draw_buffer) {
+        LOG_BLE("[DISPLAY] WARNING: LVGL draw buffer not in internal RAM, using PSRAM\n");
+        draw_buffer = static_cast<lv_color_t*>(
+            heap_caps_aligned_alloc(LV_DRAW_BUF_ALIGN, buffer_size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    }
+    if (!draw_buffer) {
+        LOG_BLE("[DISPLAY] ERROR: Failed to allocate LVGL draw buffer\n");
+        return;
+    }
+
+    lvgl_display = lv_display_create(screen_width, screen_height);
+    lv_display_set_flush_cb(lvgl_display, display_flush_cb);
+    lv_display_set_buffers(lvgl_display, draw_buffer, NULL, buffer_size, LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_add_event_cb(lvgl_display, display_rounder_cb, LV_EVENT_INVALIDATE_AREA, NULL);
+
+    touch_driver.init();
+    lvgl_input = lv_indev_create();
+    lv_indev_set_type(lvgl_input, LV_INDEV_TYPE_POINTER);
+    lv_indev_set_read_cb(lvgl_input, touchpad_read_cb);
+
+    initialized = true;
+    LOG_BLE("[DISPLAY] Guition JC8048W550 ready: %dx%d UI centered on %dx%d panel, "
+            "internal heap %u KB free (largest block %u KB)\n",
+            HW_DISPLAY_WIDTH_PX, HW_DISPLAY_HEIGHT_PX, HW_PANEL_WIDTH_PX, HW_PANEL_HEIGHT_PX,
+            static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
+            static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024));
+}
+
+void DisplayManager::update() {
+    if (!initialized) return;
+
+    touch_driver.update();
+    lv_timer_handler();
+}
+
+// Round every redraw area to an even pixel width. An even-width RGB565 row is a
+// multiple of 4 bytes, so LVGL never pads rows and its LV_COLOR_16_SWAP pass
+// (which swaps w*h contiguous pixels) covers every pixel. Narrower than the
+// Waveshare's full-width rows, which keeps PSRAM traffic down.
+static_assert(4 % LV_DRAW_BUF_STRIDE_ALIGN == 0,
+              "even-width RGB565 rows (multiple of 4 bytes) must need no stride padding");
+static_assert(HW_DISPLAY_WIDTH_PX % 2 == 0, "even-width rounding needs an even UI width");
+
+void DisplayManager::display_rounder_cb(lv_event_t* e) {
+    lv_area_t* area = static_cast<lv_area_t*>(lv_event_get_param(e));
+
+    area->x1 &= ~1;  // down to even
+    area->x2 |= 1;   // up to odd (UI width is even, so x2 stays inside the view)
+}
+
+void DisplayManager::display_flush_cb(lv_display_t* disp, const lv_area_t* area, uint8_t* px_map) {
+    if (!g_display_manager || !g_display_manager->rgb_panel.is_ready()) {
+        lv_display_flush_ready(disp);
+        return;
+    }
+
+    RgbPanelDriver& panel = g_display_manager->rgb_panel;
+
+    // Rows are packed (even-width rounder). LV_COLOR_16_SWAP makes LVGL hand
+    // over big-endian RGB565 (same as on the Waveshare); the framebuffer is
+    // native little-endian, so the panel driver swaps on the way in.
+    panel.write_ui_area(area->x1, area->y1, lv_area_get_width(area), lv_area_get_height(area),
+                        reinterpret_cast<const uint16_t*>(px_map), LV_COLOR_16_SWAP != 0);
+
+    // The last chunk of a frame: schedule the finished back buffer for scan-out.
+    if (lv_display_flush_is_last(disp)) {
+        panel.present();
+    }
+
+    lv_display_flush_ready(disp);
+}
+
+void DisplayManager::touchpad_read_cb(lv_indev_t* indev, lv_indev_data_t* data) {
+    if (!g_display_manager) return;
+
+    const TouchData touch = g_display_manager->touch_driver.get_touch_data();
+    int32_t ui_x = 0;
+    int32_t ui_y = 0;
+
+    // Touches on the black bars around the UI are ignored (read as released).
+    if (touch.pressed && g_display_manager->rgb_panel.ui_point_from_panel(touch.x, touch.y, &ui_x, &ui_y)) {
+        data->state = LV_INDEV_STATE_PRESSED;
+        data->point.x = ui_x;
+        data->point.y = ui_y;
+    } else {
+        data->state = LV_INDEV_STATE_RELEASED;
+    }
+}
+
+uint32_t DisplayManager::millis_cb() {
+    return millis();
+}
+
+void DisplayManager::set_brightness(float brightness) {
+    if (!initialized || !backlight_ready) return;
+
+    // Clamp brightness to valid hardware range [0.0, 1.0]
+    if (brightness < 0.0f) brightness = 0.0f;
+    if (brightness > 1.0f) brightness = 1.0f;
+
+    if (!ledcWrite(HW_BACKLIGHT_PIN, brightness_to_duty(brightness))) {
+        LOG_BLE("[DISPLAY] ERROR: Backlight PWM write failed\n");
+    }
+}
+
+#if HW_DISPLAY_SUPPORTS_ORIENTATION
+void DisplayManager::set_orientation(DisplayOrientation orientation) {
+    if (rgb_panel.get_orientation() == orientation) return;
+
+    // Called from the UI task between LVGL refreshes, so no frame is half drawn.
+    // The panel driver blanks the back buffer (the UI area may move) and the
+    // full-screen invalidate redraws the UI in the new orientation.
+    rgb_panel.set_orientation(orientation);
+    if (lvgl_display) {
+        lv_obj_invalidate(lv_display_get_screen_active(lvgl_display));
+    }
+    LOG_BLE("[DISPLAY] Orientation set to %u\n", static_cast<unsigned>(orientation));
+}
+
+DisplayOrientation DisplayManager::get_orientation() const {
+    return rgb_panel.get_orientation();
+}
+#endif  // HW_DISPLAY_SUPPORTS_ORIENTATION
+
+#endif  // HW_BOARD_GUITION_JC8048W550

@@ -34,3 +34,11 @@ failed_session_*.bin
 
 # graphify knowledge graph output
 graphify-out/
+
+# pioarduino hybrid compile (Guition custom_sdkconfig envs)
+/sdkconfig.defaults
+/sdkconfig.*
+/dependencies.lock
+/CMakeLists.txt
+/.dummy/
+/managed_components/

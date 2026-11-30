@@ -36,7 +36,7 @@ python3 tools/grinder.py analyze
 - **GrindController**: 9-phase state machine with predictive flow control, 10 pulse corrections, mechanical instability detection, and time mode additional pulses
 - **LoadCell (HX711)**: Multi-mode precision weight measurement (instant, smoothed, filtered), calibration flag, noise diagnostics
 - **DiagnosticsController**: System health monitoring (calibration status, sustained noise, mechanical instability), state persistence, hysteresis, priority-based warnings
-- **UIManager**: 7 screens with LVGL integration; menu page surfaces quick Tools (Scale view, Calibrate, Tune Pulses, Motor Test) followed by Settings (Bluetooth, Display, Grind Settings) and Info sections (Diagnostics, System Info, Logs & Data, Lifetime Stats), warning icon indicator, split-button layout for time mode pulses
+- **UIManager**: 7 screens with LVGL integration; menu page surfaces quick Tools (Scale view, Calibrate, Tune Pulses, Motor Test) followed by Settings (Bluetooth, Display: brightness + orientation on boards with `HW_DISPLAY_SUPPORTS_ORIENTATION`, Grind Settings) and Info sections (Diagnostics, System Info, Logs & Data, Lifetime Stats), warning icon indicator, split-button layout for time mode pulses
 - **StateMachine**: Central state coordination (READY → GRINDING → GRIND_COMPLETE)
 
 **Update Intervals:** 20ms grind control, 25ms load cell (active), 50ms UI/hardware
@@ -102,5 +102,6 @@ python3 tools/grinder.py analyze
 * When you receive a task that is very large in scope or too vague, you will first try to break it down into smaller subtasks. If that feels difficult or still leaves you with too many open questions, push back to the user and ask them to consider breaking down the task for you, or guide them through that process. This is important because the larger the task, the more likely it is that things go wrong, wasting time and energy for everyone involved.
 - Touch polling now uses the IDF I2C master driver with ACK checking disabled so idle NACKs don't spam logs. Toggle `DEBUG_SUPPRESS_TOUCH_I2C_ERRORS` to 0 if you need the raw driver output for troubleshooting.
 - Use the src/config/constants.h aggregation file to include constants / settings - dont refer to config files directly.
+- Two boards: Waveshare ESP32-S3 Touch AMOLED 1.64 (default) and the experimental Guition JC8048W550 test bench (`guition-jc8048w550[-mock]` envs, `-DHW_BOARD_GUITION_JC8048W550`). Board values live in `src/config/boards/`, the Guition display/touch backends in `display_manager_rgb.cpp` + `rgb_panel_driver.cpp` / `touch_driver_gt911.cpp`. Keep board `#if`s inside the hardware layer and config. Guition envs use `custom_sdkconfig` and must build with `PLATFORMIO_CORE_DIR=~/.platformio-guition` (PlatformIO 6.1.x on Python 3.12); never build them in the default `~/.platformio`. See docs/DEVELOPMENT.md.
 - When new features have been added and tested always update the docs as well
 - when making a commit, only focus on the end result not the process we went through to get to the end result

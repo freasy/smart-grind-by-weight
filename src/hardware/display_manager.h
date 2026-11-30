@@ -2,19 +2,36 @@
 #include <Arduino_GFX_Library.h>
 #include <lvgl.h>
 #include "touch_driver.h"
+#include "display_orientation.h"
 #include "../config/constants.h"
+#if defined(HW_BOARD_GUITION_JC8048W550)
+#include "rgb_panel_driver.h"
+#endif
 
+// One DisplayManager per build. The Waveshare AMOLED backend lives in
+// display_manager.cpp, the Guition JC8048W550 RGB backend in
+// display_manager_rgb.cpp; HW_BOARD_GUITION_JC8048W550 selects which one compiles.
+// Waveshare member order is kept as it was.
 class DisplayManager {
 private:
+#if defined(HW_BOARD_GUITION_JC8048W550)
+    RgbPanelDriver rgb_panel;  // double-buffered panel; gfx_device stays unused
+    bool backlight_ready;
+#else
     Arduino_DataBus* bus;
+#endif
     Arduino_GFX* gfx_device;
     lv_display_t* lvgl_display;
     lv_indev_t* lvgl_input;
     lv_color_t* draw_buffer;
+#if !defined(HW_BOARD_GUITION_JC8048W550)
     uint16_t* dma_staging_buffer;
+#endif
     TouchDriver touch_driver;
+#if !defined(HW_BOARD_GUITION_JC8048W550)
     uint16_t dma_staging_rows;
-    
+#endif
+
     uint32_t screen_width;
     uint32_t screen_height;
     uint32_t buffer_size;
@@ -24,12 +41,17 @@ public:
     void init();
     void update();
     void set_brightness(float brightness);
-    
+
     uint32_t get_width() const { return screen_width; }
     uint32_t get_height() const { return screen_height; }
     bool is_initialized() const { return initialized; }
     TouchDriver* get_touch_driver() { return &touch_driver; }
-    
+#if HW_DISPLAY_SUPPORTS_ORIENTATION
+    // Turns drawing and touch for the panel's mounting; redraws at once.
+    void set_orientation(DisplayOrientation orientation);
+    DisplayOrientation get_orientation() const;
+#endif
+
 private:
     static void display_flush_cb(lv_display_t* disp, const lv_area_t* area, uint8_t* px_map);
     static void display_rounder_cb(lv_event_t* e);

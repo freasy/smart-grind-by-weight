@@ -120,11 +120,17 @@ void GrindingScreenChart::create() {
 }
 
 void GrindingScreenChart::show() {
+#if HW_DISPLAY_NATIVE_LAYOUT
+    if (embedded) return;
+#endif
     lv_obj_clear_flag(screen, LV_OBJ_FLAG_HIDDEN);
     visible = true;
 }
 
 void GrindingScreenChart::hide() {
+#if HW_DISPLAY_NATIVE_LAYOUT
+    if (embedded) return;
+#endif
     lv_obj_add_flag(screen, LV_OBJ_FLAG_HIDDEN);
     visible = false;
 }
@@ -252,6 +258,13 @@ void GrindingScreenChart::add_chart_data_point(float current_weight, float flow_
     }
     
     last_data_point_time_ms = current_time_ms;
+
+#if HW_DISPLAY_NATIVE_LAYOUT
+    if (++samples_since_point < samples_per_point) {
+        return;
+    }
+    samples_since_point = 0;
+#endif
     
     // Scale weight and flow rate by 10 to handle decimals in LVGL chart
     lv_coord_t weight_value = (lv_coord_t)(current_weight * 10);
@@ -274,6 +287,9 @@ void GrindingScreenChart::set_chart_time_prediction(uint32_t predicted_time_ms) 
 void GrindingScreenChart::reset_chart_data() {
     chart_start_time_ms = 0;
     last_data_point_time_ms = 0;
+#if HW_DISPLAY_NATIVE_LAYOUT
+    samples_since_point = 0;
+#endif
 
     if (!chart) {
         return;
@@ -299,6 +315,23 @@ void GrindingScreenChart::set_time_mode(bool enabled) {
     }
 }
 
+#if HW_DISPLAY_NATIVE_LAYOUT
+void GrindingScreenChart::embed(lv_obj_t* parent) {
+    lv_obj_set_parent(screen, parent);
+    lv_obj_set_size(screen, LV_PCT(100), LV_PCT(100));
+    lv_obj_align(screen, LV_ALIGN_CENTER, 0, 0);
+    // The host shows the profile and the weights itself; a tap must not switch
+    // to the arc layout.
+    lv_obj_clear_flag(screen, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(profile_label, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(weight_spangroup, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_flex_grow(chart, 1);
+    lv_obj_clear_flag(screen, LV_OBJ_FLAG_HIDDEN);
+    visible = true;
+    embedded = true;
+}
+#endif
+
 void GrindingScreenChart::update_chart_point_configuration() {
     if (!chart) {
         return;
@@ -315,6 +348,14 @@ void GrindingScreenChart::update_chart_point_configuration() {
     }
 
     uint32_t new_count_32 = (effective_time_ms + DATA_POINT_INTERVAL_MS - 1) / DATA_POINT_INTERVAL_MS;
+#if HW_DISPLAY_NATIVE_LAYOUT
+    uint32_t per_point = (new_count_32 + MAX_DRAWN_POINTS - 1) / MAX_DRAWN_POINTS;
+    if (per_point < MIN_SAMPLES_PER_POINT) {
+        per_point = MIN_SAMPLES_PER_POINT;
+    }
+    samples_per_point = static_cast<uint16_t>(per_point);
+    new_count_32 = (new_count_32 + per_point - 1) / per_point;
+#endif
     if (new_count_32 < MIN_CHART_POINTS) {
         new_count_32 = MIN_CHART_POINTS;
     }
@@ -338,4 +379,7 @@ void GrindingScreenChart::update_chart_point_configuration() {
 
     predicted_chart_points = current_count;
     predicted_grind_time_ms = static_cast<uint32_t>(current_count) * DATA_POINT_INTERVAL_MS;
+#if HW_DISPLAY_NATIVE_LAYOUT
+    predicted_grind_time_ms *= samples_per_point;
+#endif
 }

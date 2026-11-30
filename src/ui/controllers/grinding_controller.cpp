@@ -337,6 +337,12 @@ void GrindingUIController::update_button_layout() {
         return;
     }
 
+#if HW_DISPLAY_NATIVE_LAYOUT
+    const int32_t center_x = buttons_center_x_;
+#else
+    constexpr int32_t center_x = 0;
+#endif
+
     // Check if we're in PURGE_CONFIRM phase (show dual buttons for CANCEL + CONTINUE)
     bool in_purge_confirm = ui_manager_->purge_confirm_screen.is_visible();
 
@@ -345,9 +351,9 @@ void GrindingUIController::update_button_layout() {
 
     if (in_purge_confirm || should_show_pulse) {
         // Dual button layout: left button at -60, right button at +60
-        lv_obj_align(grind_button_, LV_ALIGN_BOTTOM_MID, UI_PX(-60), UI_PX(-10));
+        lv_obj_align(grind_button_, LV_ALIGN_BOTTOM_MID, center_x + UI_PX(-60), UI_PX(-10));
         if (pulse_button_) {
-            lv_obj_align(pulse_button_, LV_ALIGN_BOTTOM_MID, UI_PX(60), UI_PX(-10));
+            lv_obj_align(pulse_button_, LV_ALIGN_BOTTOM_MID, center_x + UI_PX(60), UI_PX(-10));
             lv_obj_clear_flag(pulse_button_, LV_OBJ_FLAG_HIDDEN);
 
             if (in_purge_confirm) {
@@ -372,7 +378,7 @@ void GrindingUIController::update_button_layout() {
         }
     } else {
         // Single button layout: centered at 0
-        lv_obj_align(grind_button_, LV_ALIGN_BOTTOM_MID, 0, UI_PX(-10));
+        lv_obj_align(grind_button_, LV_ALIGN_BOTTOM_MID, center_x, UI_PX(-10));
         if (pulse_button_) {
             lv_obj_add_flag(pulse_button_, LV_OBJ_FLAG_HIDDEN);
         }

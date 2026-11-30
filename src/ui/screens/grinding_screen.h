@@ -39,6 +39,11 @@ public:
     void reset_chart_data();
     void set_mode(GrindMode mode);
     void set_chart_time_prediction(uint32_t predicted_time_ms);
+#if HW_DISPLAY_NATIVE_LAYOUT
+    // Shows the grind chart inside `parent` (landscape dashboard) for good; the
+    // chart keeps receiving data and settings through this class.
+    void embed_chart(lv_obj_t* parent) { chart_screen.embed(parent); }
+#endif
 
     // Time-only mode (no load cell). Call after init() and before create(): the
     // arc layout is used, showing the grind time; the weight chart is never shown.

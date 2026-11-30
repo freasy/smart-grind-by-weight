@@ -210,6 +210,8 @@ public:
     void start_additional_pulse(); // Start an additional 100ms pulse in time mode
     bool can_pulse() const; // Check if additional pulses are allowed
     int get_additional_pulse_count() const { return additional_pulse_count; }
+    // Weight-mode correction pulses of the current/last session
+    int get_pulse_attempts() const { return pulse_attempts; }
     
     // UI event system
     void set_ui_event_callback(void (*callback)(const GrindEventData&));

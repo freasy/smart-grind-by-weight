@@ -36,6 +36,10 @@
 #include "../controllers/grind_mode.h"
 #include "../hardware/hardware_manager.h"
 #include "../bluetooth/manager.h"
+#if HW_DISPLAY_NATIVE_LAYOUT
+#include "screens/dashboard_screen.h"
+#include "controllers/dashboard_controller.h"
+#endif
 
 /*
  * AVAILABLE FONTS AND THEIR USAGE:
@@ -177,4 +181,15 @@ private:
     bool motor_test_running_ = false;
     bool motor_indicator_on_ = false;
     uint32_t screen_background_color_ = THEME_COLOR_BACKGROUND;
+
+#if HW_DISPLAY_NATIVE_LAYOUT
+    // Landscape dashboard on the big display (replaces the ready and grinding
+    // screens); only created when the display is landscape at boot.
+    friend class DashboardUIController;
+    std::unique_ptr<DashboardUIController> dashboard_controller_;
+
+public:
+    DashboardScreen dashboard_screen;
+    bool is_dashboard_active() const { return dashboard_controller_ != nullptr; }
+#endif
 };

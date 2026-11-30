@@ -159,8 +159,10 @@ void ReadyUIController::register_events() {
             // redraw per scroll step is too slow); a swipe moves one page.
             // LVGL delivers a gesture to one object only (the first ancestor
             // without GESTURE_BUBBLE: the active screen), so this runs once.
+            // The landscape dashboard picks profiles from its list instead.
             UIManager* ui = static_cast<UIManager*>(lv_event_get_user_data(e));
-            if (ui && ui->state_machine->is_state(UIState::READY) && ui->ready_controller_) {
+            if (ui && !ui->is_dashboard_active() && ui->state_machine->is_state(UIState::READY) &&
+                ui->ready_controller_) {
                 ui->ready_controller_->step_tab(dir == LV_DIR_LEFT ? 1 : -1);
             }
             return;

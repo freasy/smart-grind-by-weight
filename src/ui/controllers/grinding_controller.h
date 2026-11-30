@@ -1,5 +1,6 @@
 #pragma once
 #include <lvgl.h>
+#include "../../config/constants.h"
 
 class UIManager;
 enum class UIState;
@@ -26,6 +27,11 @@ public:
     void update_button_layout();
     void update_grinding_targets();
     void reset_grind_complete_timer();
+#if HW_DISPLAY_NATIVE_LAYOUT
+    // Horizontal centre of the grind/pulse buttons relative to the screen
+    // centre (the landscape dashboard puts them in its left column).
+    void set_buttons_center_x(int32_t x) { buttons_center_x_ = x; }
+#endif
 
     void handle_grind_event(const GrindEventData& event_data);
     static void dispatch_event(const GrindEventData& event_data);
@@ -62,4 +68,7 @@ private:
     float error_grind_weight_ = 0.0f;
     int error_grind_progress_ = 0;
     char error_message_[32] = {0};
+#if HW_DISPLAY_NATIVE_LAYOUT
+    int32_t buttons_center_x_ = 0;
+#endif
 };

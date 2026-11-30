@@ -30,6 +30,18 @@ private:
 
     void update_chart_point_configuration();
 
+#if HW_DISPLAY_NATIVE_LAYOUT
+    // Set by embed(): the host container decides when the chart is visible.
+    bool embedded = false;
+    // Every new point redraws the whole chart (shift mode). On the big display
+    // that redraw is far slower than the grind loop, so only every Nth sample
+    // becomes a point: at most ~10 redraws/s and ~120 points per grind.
+    static const uint16_t MIN_SAMPLES_PER_POINT = 5;
+    static const uint16_t MAX_DRAWN_POINTS = 120;
+    uint16_t samples_per_point = MIN_SAMPLES_PER_POINT;
+    uint16_t samples_since_point = 0;
+#endif
+
 public:
     void create() override;
     void show() override;
@@ -45,6 +57,11 @@ public:
     void set_chart_time_prediction(uint32_t predicted_time_ms);
     void reset_chart_data();
     void set_time_mode(bool enabled);
+#if HW_DISPLAY_NATIVE_LAYOUT
+    // Moves the chart into another container (the landscape dashboard) and
+    // shows only the chart there; show()/hide() no longer apply.
+    void embed(lv_obj_t* parent);
+#endif
 
     bool is_visible() const override { return visible; }
     lv_obj_t* get_screen() const override { return screen; }

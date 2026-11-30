@@ -68,7 +68,15 @@ void UIManager::init(HardwareManager* hw_mgr, StateMachine* sm,
 
     
     // Register grind event callback
+#if HW_DISPLAY_NATIVE_LAYOUT
+    if (dashboard_controller_) {
+        grind_controller->set_ui_event_callback(DashboardUIController::dispatch_event);
+    } else {
+        grind_controller->set_ui_event_callback(GrindingUIController::dispatch_event);
+    }
+#else
     grind_controller->set_ui_event_callback(GrindingUIController::dispatch_event);
+#endif
     
     
     initialized = true;
@@ -95,6 +103,11 @@ void UIManager::create_ui() {
     autotune_screen.create();
     ota_screen.create();
     ota_update_failed_screen.create();
+#if HW_DISPLAY_NATIVE_LAYOUT
+    if (dashboard_controller_) {
+        dashboard_controller_->build();  // before the grind buttons, which sit on top of it
+    }
+#endif
     
     if (ready_controller_) {
         ready_controller_->rebuild_profiles();
@@ -185,6 +198,11 @@ void UIManager::update() {
     if (grinding_controller_) {
         grinding_controller_->update(current);
     }
+#if HW_DISPLAY_NATIVE_LAYOUT
+    if (dashboard_controller_) {
+        dashboard_controller_->update(current);
+    }
+#endif
 
     if (status_indicator_controller_) {
         status_indicator_controller_->update();
@@ -303,6 +321,13 @@ void UIManager::switch_to_state(UIState new_state) {
             break;
     }
 
+#if HW_DISPLAY_NATIVE_LAYOUT
+    // Before the grinding controller places its buttons: the dashboard decides where they go.
+    if (dashboard_controller_) {
+        dashboard_controller_->on_state_changed(new_state);
+    }
+#endif
+
     if (grinding_controller_) {
         grinding_controller_->on_state_changed(new_state);
         grinding_controller_->update_grind_button_icon();
@@ -352,6 +377,11 @@ void UIManager::init_controllers() {
     screen_timeout_controller_ = std::make_unique<ScreenTimeoutController>(this);
     jog_adjust_controller_ = std::make_unique<JogAdjustController>(this);
     diagnostics_controller_ = std::make_unique<DiagnosticsController>();
+#if HW_DISPLAY_NATIVE_LAYOUT
+    if (UI_IS_LANDSCAPE()) {
+        dashboard_controller_ = std::make_unique<DashboardUIController>(this);
+    }
+#endif
 
     // Initialize diagnostics controller
     if (diagnostics_controller_) {

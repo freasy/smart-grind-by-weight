@@ -29,6 +29,8 @@
 #define THEME_COLOR_ERROR 0xFF0000                                             // Error state color (red)
 #define THEME_COLOR_WARNING 0xCC8800                                           // Warning state color (darker yellow/orange)
 #define THEME_COLOR_GRINDER_ACTIVE 0x403800                                    // Motor-on background (dark yellow), only with DEBUG_ENABLE_GRINDER_BACKGROUND_INDICATOR
+#define THEME_COLOR_SCREENSAVER_GROUNDS 0x8B5A2B                               // Screensaver: falling coffee grounds and the cup's fill (coffee brown)
+#define THEME_COLOR_SCREENSAVER_CUP 0x5A5A5A                                   // Screensaver: cup outline (dim gray)
 
 //------------------------------------------------------------------------------
 // UI ELEMENT DIMENSIONS

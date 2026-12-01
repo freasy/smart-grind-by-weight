@@ -371,6 +371,12 @@ Need a simple live readout? Open **Menu → Scale** to jump into a full-screen w
 - **Nerdy Layout**: Detailed charts showing flow rates and real-time grinding analytics
 - **Switching**: Tap anywhere on grind screen to switch between layouts during grinding
 
+### Screensaver
+After 2 minutes without a touch or a weight change on the main screen or in the menus, a screensaver shows coffee grounds falling into a small cup on a black screen. When the cup is full it moves to a new spot, so nothing stays in one place (no burn-in on the AMOLED). After 5 minutes the screen dims to the **Screensaver brightness** (Menu → Display), as before.
+- **Wake it** with a touch anywhere: that touch only closes the screensaver and never presses a button underneath.
+- **A weight change** (placing or removing a cup) also wakes it, so Start on Cup and Return on Removal work as usual.
+- It never shows during a grind, the purge prompt, calibration, Tune Pulses, the Motor Test, an update or a dialog.
+
 ---
 
 ## 🗺️ User Interface Navigation
@@ -404,7 +410,7 @@ Main Screen (swipe left/right between tabs, up/down to toggle weight/time mode i
     |   |
     |   +-- Display
     |   |   |-- Normal brightness slider
-    |   |   \-- Screensaver brightness slider
+    |   |   \-- Screensaver brightness slider (the screen dims to it after 5 min idle)
     |   |
     |   \-- Grind Settings
     |       |-- Load Cell: Installed toggle (off = time-only mode, applies after a restart)

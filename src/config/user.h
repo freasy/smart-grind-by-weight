@@ -55,6 +55,13 @@
 #define USER_SCREEN_BRIGHTNESS_DIMMED 0.35f                                    // Dimmed screen brightness
 #define USER_WEIGHT_ACTIVITY_THRESHOLD_G 1.0f                                  // Weight change threshold for screen timeout reset (grams)
 
+// Screensaver: falling coffee grounds on black, at normal brightness; the auto-dim
+// above still dims it later. Only on the ready screen and the menus.
+#ifndef USER_SCREENSAVER_TIMEOUT_MS  // a test build may shorten it
+#define USER_SCREENSAVER_TIMEOUT_MS 120000                                     // Idle time (no touch, no weight change) before the screensaver starts
+#endif
+#define USER_SCREENSAVER_WEIGHT_WAKE_WINDOW_MS 1000                            // A weight change within this window wakes the screen
+
 //------------------------------------------------------------------------------
 // AUTO ACTIONS
 //------------------------------------------------------------------------------

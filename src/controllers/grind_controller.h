@@ -12,11 +12,13 @@
 #include <LittleFS.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
+#include <atomic>
 
 class DiagnosticsController;
 
 // Forward declaration to avoid circular dependency
 struct GrindEventData;
+struct GrindProgressSample;
 
 
 // Flash operation request structure for Core 0 → Core 1 communication
@@ -137,8 +139,21 @@ private:
     unsigned long last_logged_time; // Previous timestamp for relative timing
     bool force_measurement_log;     // Flag to force measurement logging on next update cycle
 
-    // UI event system - thread-safe Core 0 → Core 1 communication
-    QueueHandle_t ui_event_queue;
+    // UI event system - thread-safe Core 0 → Core 1 communication.
+    // State events (phase changes, completion, timeout, stop, pulses) have their own
+    // queue, so progress can never push them out. Progress samples (one per control
+    // cycle, the chart needs every one) go into a second queue that drops its oldest
+    // sample when the UI falls behind. The UI task merges both by sequence number.
+    QueueHandle_t ui_event_queue = nullptr;
+    QueueHandle_t ui_progress_queue = nullptr;
+    std::atomic<uint32_t> ui_event_sequence_{0};
+    std::atomic<uint32_t> ui_state_sequence_{0};
+    std::atomic<uint32_t> ui_progress_dropped_{0};
+    std::atomic<bool> ui_resync_needed_{false};    // a state event could not be queued
+    // UI task (Core 1) only:
+    uint32_t ui_last_state_sequence_ = 0;   // last state_sequence received, for gap detection
+    uint32_t ui_applied_sequence_ = 0;      // sequence of the last state applied (event or resync)
+    uint32_t ui_resync_sequence_ = 0;       // state events up to here are covered by the last resync
     
     bool control_loop_paused_;      // Indicates control loop is suspended (e.g., purge confirmation)
     
@@ -286,6 +301,13 @@ private:
     
     // UI event emission - thread-safe for Core 0
     void emit_ui_event(const GrindEventData& data);
+    // The event the UI gets for entering `phase` (no side effects). Also used to
+    // rebuild the UI state after a lost event.
+    GrindEventData make_phase_event(GrindPhase phase) const;
+    GrindEventData make_progress_event(const GrindProgressSample& sample) const;
+    void queue_progress_sample(const GrindEventData& event);
+    void deliver_state_event(const GrindEventData& event);
+    void resync_ui();
     void emit_progress_update(const GrindLoopData& loop_data);
     
     // Core 0 control methods  

@@ -429,6 +429,11 @@ void TaskManager::ui_render_task_impl() {
             grind_controller->process_queued_ui_events();
         }
 
+#if DEBUG_UI_STALL_MS > 0
+        // Stress test: a slow UI cycle, as a long full-screen redraw would cause
+        vTaskDelay(pdMS_TO_TICKS(DEBUG_UI_STALL_MS));
+#endif
+
         // UI rendering separated from touch handling
         // Process touch events from TouchInputTask queue
         // TODO: Process touch events from queue and update UI

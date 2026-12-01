@@ -15,6 +15,14 @@
 #endif
 
 // UI visual feedback
+#ifndef DEBUG_UI_STALL_MS
+    #define DEBUG_UI_STALL_MS 0                                                    // Stress test: > 0 delays every UI task cycle by this many ms (simulates slow redraws); default off
+#endif
+
+#ifndef DEBUG_UI_DROP_STATE_EVENT_EVERY
+    #define DEBUG_UI_DROP_STATE_EVENT_EVERY 0                                      // Stress test: > 0 treats every Nth UI state event as not queued (exercises the UI resync); default off
+#endif
+
 #ifndef DEBUG_ENABLE_GRINDER_BACKGROUND_INDICATOR
     #define DEBUG_ENABLE_GRINDER_BACKGROUND_INDICATOR 0                             // 1 = background turns dark yellow while the motor runs (debug); default off
 #endif

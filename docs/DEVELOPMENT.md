@@ -69,6 +69,17 @@ The project has three build targets for the Waveshare board, plus two experiment
 - Work on new features without hardware setup or bean waste
 - Capture USB serial messages for debugging
 
+### Stress-Testing the Grind → UI Events
+
+State events (phase changes, completion, timeout, stop) and progress samples reach the UI task through separate queues, and a lost state event makes the UI resync to the grind's current phase. Two build flags exercise this path (both off by default; never ship them):
+
+| Flag | Effect | Expected log |
+|---|---|---|
+| `DEBUG_UI_STALL_MS=300` | Every UI task cycle waits 300 ms, like a very slow redraw | `UI behind: N oldest progress samples dropped`; no state event lost, the completion screen shows |
+| `DEBUG_UI_DROP_STATE_EVENT_EVERY=3` | Every 3rd state event is treated as not queued | `could not be queued` followed by one `Resync to phase ...` per loss; the screens still follow the grind |
+
+Example (Guition mock): `PLATFORMIO_BUILD_FLAGS="-DDEBUG_UI_STALL_MS=300" pio run -e guition-jc8048w550-mock -t upload`
+
 ---
 
 ## 🧪 Experimental: Guition JC8048W550 Test Bench

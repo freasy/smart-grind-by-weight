@@ -16,6 +16,7 @@
 
 // UI event queue size
 #define UI_EVENT_QUEUE_SIZE 10
+#define UI_PROGRESS_QUEUE_SIZE 16  // progress samples (20 ms apart): 320 ms of UI lag before the oldest is dropped
 
 // Flash operation queue size
 #define FLASH_OP_QUEUE_SIZE 5
@@ -79,10 +80,11 @@ void GrindController::init(WeightSensor* lc, Grinder* gr, Preferences* prefs) {
     
     // Initialize thread-safe UI event queue
     ui_event_queue = xQueueCreate(UI_EVENT_QUEUE_SIZE, sizeof(GrindEventData));
-    if (!ui_event_queue) {
-        LOG_BLE("ERROR: Failed to create UI event queue\n");
+    ui_progress_queue = xQueueCreate(UI_PROGRESS_QUEUE_SIZE, sizeof(GrindProgressSample));
+    if (!ui_event_queue || !ui_progress_queue) {
+        LOG_BLE("ERROR: Failed to create UI event queues\n");
     } else {
-        LOG_BLE("UI event queue created successfully\n");
+        LOG_BLE("UI event queues created successfully\n");
     }
     
     // Initialize thread-safe flash operation queue
@@ -757,18 +759,7 @@ void GrindController::switch_phase(GrindPhase new_phase, const GrindLoopData& lo
     
     // pulse_start_time no longer needed for RMT-based pulses
     
-    // Emit UI event for phase change
-    GrindEventData event_data = {};
-    event_data.event = UIGrindEvent::PHASE_CHANGED;
-    event_data.phase = new_phase;
-    event_data.mode = session_descriptor.mode;
-    event_data.current_weight = weight_sensor ? weight_sensor->get_display_weight() : 0.0f;
-    event_data.progress_percent = get_progress_percent();
-    event_data.phase_display_text = get_phase_name(new_phase);
-    event_data.show_taring_text = show_taring_text();
-    event_data.grind_time_ms = time_grind_elapsed_ms_;
-    
-    // Special handling for completion and timeout events
+    // Side effects of the terminal phases; the UI event itself is built by make_phase_event()
     if (new_phase == GrindPhase::COMPLETED) {
         float error = final_weight - target_weight;
         if (mode == GrindMode::TIME) {
@@ -791,35 +782,16 @@ void GrindController::switch_phase(GrindPhase new_phase, const GrindLoopData& lo
         if (preferences) {
             preferences->putULong64(PREF_KEY_LAST_GRIND_RUNTIME, last_purge_runtime_ms);
         }
-
-        event_data.event = UIGrindEvent::COMPLETED;
-        // Use final_weight if available (from final_measurement), otherwise use high latency weight
-        event_data.final_weight = (final_weight > 0) ? final_weight : 
-                                 (weight_sensor ? weight_sensor->get_weight_high_latency() : 0.0f);
-        
-        // For time mode, also indicate pulse availability
-        if (mode == GrindMode::TIME) {
-            event_data.can_pulse = true;
-            event_data.pulse_count = additional_pulse_count;
-            event_data.pulse_duration_ms = pulse_duration_ms;
-        }
     } else if (new_phase == GrindPhase::TIMEOUT) {
         if (last_session_result_ == GrindSessionResult::UNKNOWN) {
             last_session_result_ = GrindSessionResult::TIMEOUT;
         }
-        event_data.event = UIGrindEvent::TIMEOUT;
         if (last_error_message[0] == '\0') {
             set_error_message("Error");
         }
-        event_data.error_message = last_error_message;
-        // Use non-blocking high latency weight instead of precision settled weight
-        event_data.error_weight = weight_sensor ? weight_sensor->get_weight_high_latency() : 0.0f;
-        event_data.error_progress = get_progress_percent();
-    } else if (new_phase == GrindPhase::IDLE) {
-        event_data.event = UIGrindEvent::STOPPED;
     }
-    
-    emit_ui_event(event_data);
+
+    emit_ui_event(make_phase_event(new_phase));
 }
 
 
@@ -913,37 +885,127 @@ void GrindController::ui_acknowledge_phase_transition() {
     }
 }
 
-void GrindController::emit_ui_event(const GrindEventData& data) {
-    // Thread-safe Core 0 → Core 1 UI event emission using FreeRTOS queue
-    if (ui_event_queue) {
-        BaseType_t result = xQueueSend(ui_event_queue, &data, 0); // 0 = no wait (non-blocking)
-        
-        if (result != pdPASS) {
-            // Queue full - drop event to prevent Core 0 blocking
-            // Only log dropped significant events, not progress updates
-            if (data.event != UIGrindEvent::PROGRESS_UPDATED) {
-                LOG_BLE("WARNING: UI event queue full, dropped event type %d\n", (int)data.event);
-            }
-        } else {
-            // Only log significant queued events, not every progress update
-            if (data.event != UIGrindEvent::PROGRESS_UPDATED) {
-                const char* event_name = "UNKNOWN";
-                switch(data.event) {
-                    case UIGrindEvent::PHASE_CHANGED: event_name = "PHASE_CHANGED"; break;
-                    case UIGrindEvent::PROGRESS_UPDATED: event_name = "PROGRESS_UPDATED"; break;
-                    case UIGrindEvent::COMPLETED: event_name = "COMPLETED"; break;
-                    case UIGrindEvent::TIMEOUT: event_name = "TIMEOUT"; break;
-                    case UIGrindEvent::STOPPED: event_name = "STOPPED"; break;
-                    case UIGrindEvent::BACKGROUND_CHANGE: event_name = "BACKGROUND_CHANGE"; break;
-                    case UIGrindEvent::PULSE_AVAILABLE: event_name = "PULSE_AVAILABLE"; break;
-                    case UIGrindEvent::PULSE_STARTED: event_name = "PULSE_STARTED"; break;
-                    case UIGrindEvent::PULSE_COMPLETED: event_name = "PULSE_COMPLETED"; break;
-                }
-                LOG_BLE("[%lums UI_EVENT] QUEUED %s: phase=%s, weight=%.2fg, progress=%d%%\n", 
-                        millis(), event_name, data.phase_display_text, data.current_weight, data.progress_percent);
-            }
+GrindEventData GrindController::make_phase_event(GrindPhase new_phase) const {
+    GrindEventData event_data = {};
+    event_data.event = UIGrindEvent::PHASE_CHANGED;
+    event_data.phase = new_phase;
+    event_data.mode = session_descriptor.mode;
+    event_data.current_weight = weight_sensor ? weight_sensor->get_display_weight() : 0.0f;
+    event_data.progress_percent = get_progress_percent();
+    event_data.phase_display_text = get_phase_name(new_phase);
+    event_data.show_taring_text = show_taring_text();
+    event_data.grind_time_ms = time_grind_elapsed_ms_;
+
+    if (new_phase == GrindPhase::COMPLETED) {
+        event_data.event = UIGrindEvent::COMPLETED;
+        // Use final_weight if available (from final_measurement), otherwise use high latency weight
+        event_data.final_weight = (final_weight > 0) ? final_weight :
+                                 (weight_sensor ? weight_sensor->get_weight_high_latency() : 0.0f);
+
+        // For time mode, also indicate pulse availability
+        if (mode == GrindMode::TIME) {
+            event_data.can_pulse = true;
+            event_data.pulse_count = additional_pulse_count;
+            event_data.pulse_duration_ms = pulse_duration_ms;
         }
+    } else if (new_phase == GrindPhase::TIMEOUT) {
+        event_data.event = UIGrindEvent::TIMEOUT;
+        event_data.error_message = last_error_message;
+        // Use non-blocking high latency weight instead of precision settled weight
+        event_data.error_weight = weight_sensor ? weight_sensor->get_weight_high_latency() : 0.0f;
+        event_data.error_progress = get_progress_percent();
+    } else if (new_phase == GrindPhase::IDLE) {
+        event_data.event = UIGrindEvent::STOPPED;
     }
+    return event_data;
+}
+
+namespace {
+// Sequence numbers wrap after 2^32 events: compare by signed distance.
+bool sequence_before(uint32_t a, uint32_t b) {
+    return static_cast<int32_t>(a - b) < 0;
+}
+}  // namespace
+
+void GrindController::emit_ui_event(const GrindEventData& data) {
+    // Thread-safe hand-off to the UI task (Core 0 and the UI task itself); never blocks.
+    GrindEventData event = data;
+    event.sequence = ui_event_sequence_.fetch_add(1) + 1;
+
+    if (event.event == UIGrindEvent::PROGRESS_UPDATED) {
+        queue_progress_sample(event);
+        return;
+    }
+
+    event.state_sequence = ui_state_sequence_.fetch_add(1) + 1;
+#if DEBUG_UI_DROP_STATE_EVENT_EVERY > 0
+    const bool test_drop = (event.state_sequence % DEBUG_UI_DROP_STATE_EVENT_EVERY) == 0;
+#else
+    const bool test_drop = false;
+#endif
+    if (test_drop || !ui_event_queue || xQueueSend(ui_event_queue, &event, 0) != pdPASS) {
+        // Only progress used to fill this queue; if it still happens, the UI
+        // rebuilds its state from the current phase instead of losing the event.
+        ui_resync_needed_.store(true);
+        LOG_BLE("WARNING: UI state event %d (#%lu) could not be queued - UI will resync\n",
+                (int)event.event, (unsigned long)event.state_sequence);
+        return;
+    }
+
+    const char* event_name = "UNKNOWN";
+    switch (event.event) {
+        case UIGrindEvent::PHASE_CHANGED: event_name = "PHASE_CHANGED"; break;
+        case UIGrindEvent::PROGRESS_UPDATED: event_name = "PROGRESS_UPDATED"; break;
+        case UIGrindEvent::COMPLETED: event_name = "COMPLETED"; break;
+        case UIGrindEvent::TIMEOUT: event_name = "TIMEOUT"; break;
+        case UIGrindEvent::STOPPED: event_name = "STOPPED"; break;
+        case UIGrindEvent::BACKGROUND_CHANGE: event_name = "BACKGROUND_CHANGE"; break;
+        case UIGrindEvent::PULSE_AVAILABLE: event_name = "PULSE_AVAILABLE"; break;
+        case UIGrindEvent::PULSE_STARTED: event_name = "PULSE_STARTED"; break;
+        case UIGrindEvent::PULSE_COMPLETED: event_name = "PULSE_COMPLETED"; break;
+    }
+    LOG_BLE("[%lums UI_EVENT] QUEUED %s: phase=%s, weight=%.2fg, progress=%d%%\n",
+            millis(), event_name, event.phase_display_text, event.current_weight, event.progress_percent);
+}
+
+void GrindController::queue_progress_sample(const GrindEventData& event) {
+    if (!ui_progress_queue) {
+        return;
+    }
+
+    GrindProgressSample sample = {};
+    sample.sequence = event.sequence;
+    sample.phase = event.phase;
+    sample.mode = event.mode;
+    sample.current_weight = event.current_weight;
+    sample.flow_rate = event.flow_rate;
+    sample.progress_percent = event.progress_percent;
+    sample.grind_time_ms = event.grind_time_ms;
+    sample.show_taring_text = event.show_taring_text;
+
+    if (xQueueSend(ui_progress_queue, &sample, 0) != pdPASS) {
+        // The UI is more than UI_PROGRESS_QUEUE_SIZE samples behind: drop the oldest,
+        // so the newest progress always gets through.
+        GrindProgressSample oldest;
+        xQueueReceive(ui_progress_queue, &oldest, 0);
+        ui_progress_dropped_.fetch_add(1);
+        xQueueSend(ui_progress_queue, &sample, 0);
+    }
+}
+
+GrindEventData GrindController::make_progress_event(const GrindProgressSample& sample) const {
+    GrindEventData event = {};
+    event.event = UIGrindEvent::PROGRESS_UPDATED;
+    event.sequence = sample.sequence;
+    event.phase = sample.phase;
+    event.mode = sample.mode;
+    event.current_weight = sample.current_weight;
+    event.flow_rate = sample.flow_rate;
+    event.progress_percent = sample.progress_percent;
+    event.grind_time_ms = sample.grind_time_ms;
+    event.show_taring_text = sample.show_taring_text;
+    event.phase_display_text = get_phase_name(sample.phase);
+    return event;
 }
 
 void GrindController::emit_progress_update(const GrindLoopData& loop_data) {
@@ -978,14 +1040,79 @@ bool GrindController::should_log_measurements() const {
 }
 
 void GrindController::process_queued_ui_events() {
-    GrindEventData event;
-    
-    // Process all queued events from Core 0
-    while (xQueueReceive(ui_event_queue, &event, 0) == pdPASS) {
-        if (ui_event_callback) {
-            ui_event_callback(event); // Safe - runs on Core 1
+    // UI task (Core 1): deliver state events and progress samples in the order they
+    // were emitted (merged by sequence number), as the single queue did before.
+    // Bounded to what is queued now, so a busy producer cannot hold the UI task here.
+    UBaseType_t budget = (ui_event_queue ? uxQueueMessagesWaiting(ui_event_queue) : 0) +
+                         (ui_progress_queue ? uxQueueMessagesWaiting(ui_progress_queue) : 0);
+    bool resync = ui_resync_needed_.exchange(false);
+
+    GrindEventData state_event;
+    GrindProgressSample sample;
+    while (budget-- > 0) {
+        const bool have_state = ui_event_queue && xQueuePeek(ui_event_queue, &state_event, 0) == pdPASS;
+        const bool have_sample = ui_progress_queue && xQueuePeek(ui_progress_queue, &sample, 0) == pdPASS;
+        if (!have_state && !have_sample) {
+            break;
+        }
+
+        if (have_state && (!have_sample || sequence_before(state_event.sequence, sample.sequence))) {
+            xQueueReceive(ui_event_queue, &state_event, 0);  // single consumer: the peeked event
+            if (!sequence_before(ui_resync_sequence_, state_event.sequence)) {
+                continue;  // older than the last resync, which already showed the phase it led to
+            }
+            if (state_event.state_sequence != ui_last_state_sequence_ + 1) {
+                LOG_BLE("WARNING: UI state event gap (expected #%lu, got #%lu) - UI will resync\n",
+                        (unsigned long)(ui_last_state_sequence_ + 1), (unsigned long)state_event.state_sequence);
+                resync = true;
+            }
+            if (sequence_before(ui_last_state_sequence_, state_event.state_sequence)) {
+                ui_last_state_sequence_ = state_event.state_sequence;
+            }
+            deliver_state_event(state_event);
+        } else if (xQueueReceive(ui_progress_queue, &sample, 0) == pdPASS &&
+                   sequence_before(ui_applied_sequence_, sample.sequence)) {
+            // (If the producer dropped the peeked sample meanwhile, this is the next one.)
+            // Progress older than the last applied state would undo that state's display.
+            if (ui_event_callback) {
+                ui_event_callback(make_progress_event(sample));
+            }
         }
     }
+
+    const uint32_t dropped = ui_progress_dropped_.exchange(0);
+    if (dropped > 0) {
+        LOG_BLE("[UI_EVENT] UI behind: %lu oldest progress samples dropped\n", (unsigned long)dropped);
+    }
+
+    if (resync) {
+        resync_ui();
+    }
+}
+
+void GrindController::deliver_state_event(const GrindEventData& event) {
+    ui_applied_sequence_ = event.sequence;
+    if (ui_event_callback) {
+        ui_event_callback(event);  // Safe - runs on Core 1
+    }
+}
+
+void GrindController::resync_ui() {
+    // A state event was lost: show the phase the grind is in now. The counters are
+    // read before the phase, so every event numbered up to them is already reflected
+    // and is neither delivered again nor counted as a gap. (emit_ui_event numbers
+    // `sequence` before `state_sequence`, hence the reverse order here.)
+    const uint32_t state_sequence = ui_state_sequence_.load();
+    const uint32_t sequence = ui_event_sequence_.load();
+    if (sequence_before(ui_last_state_sequence_, state_sequence)) {
+        ui_last_state_sequence_ = state_sequence;
+    }
+    GrindEventData snapshot = make_phase_event(phase);
+    snapshot.sequence = sequence;
+    snapshot.resync = true;
+    ui_resync_sequence_ = sequence;
+    LOG_BLE("[UI_EVENT] Resync to phase %s (#%lu)\n", snapshot.phase_display_text, (unsigned long)sequence);
+    deliver_state_event(snapshot);
 }
 
 void GrindController::queue_flash_operation(const FlashOpRequest& request) {

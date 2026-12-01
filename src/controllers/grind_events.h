@@ -37,4 +37,23 @@ struct GrindEventData {
     int pulse_count;              // Number of additional pulses performed
     uint32_t pulse_duration_ms;   // Duration of current/last pulse
     bool can_pulse;               // Whether additional pulses are allowed
+
+    // Delivery bookkeeping, set by GrindController::emit_ui_event()
+    uint32_t sequence;            // Order of all events (progress included)
+    uint32_t state_sequence;      // State events only: consecutive, so a lost one shows as a gap
+    bool resync;                  // Rebuilt from the controller's phase after an event was lost
+};
+
+// PROGRESS_UPDATED as queued for the UI task: only the fields progress carries,
+// so the progress queue can hold one sample per grind control cycle cheaply.
+// GrindController expands it back to a GrindEventData on the UI task.
+struct GrindProgressSample {
+    uint32_t sequence;
+    GrindPhase phase;
+    GrindMode mode;
+    float current_weight;
+    float flow_rate;
+    int progress_percent;
+    uint32_t grind_time_ms;
+    bool show_taring_text;
 };

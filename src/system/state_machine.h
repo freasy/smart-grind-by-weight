@@ -27,5 +27,10 @@ public:
     UIState get_current_state() const { return current_state; }
     UIState get_previous_state() const { return previous_state; }
     bool is_state(UIState state) const { return current_state == state; }
+    // From grind start until the UI is back at READY (purge popup, completion and timeout included)
+    bool is_grind_flow() const {
+        return current_state == UIState::GRINDING || current_state == UIState::PURGE_CONFIRM ||
+               current_state == UIState::GRIND_COMPLETE || current_state == UIState::GRIND_TIMEOUT;
+    }
     const char* get_state_name(UIState state) const;
 };

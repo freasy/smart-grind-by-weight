@@ -419,9 +419,7 @@ void UIManager::set_motor_indicator(bool motor_on) {
 // otherwise. It follows the UI state rather than the motor, so correction
 // pulses do not make it flicker.
 void UIManager::update_screen_background() {
-    const UIState state = state_machine->get_current_state();
-    const bool grinding = state == UIState::GRINDING || state == UIState::PURGE_CONFIRM ||
-                          state == UIState::GRIND_COMPLETE || state == UIState::GRIND_TIMEOUT;
+    const bool grinding = state_machine->is_grind_flow();
     uint32_t color = (grinding || motor_test_running_) ? THEME_COLOR_BACKGROUND_GRINDING : THEME_COLOR_BACKGROUND;
 #if DEBUG_ENABLE_GRINDER_BACKGROUND_INDICATOR
     if (motor_indicator_on_) {

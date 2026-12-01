@@ -528,6 +528,9 @@ void GrindingUIController::handle_grind_event(const GrindEventData& event_data) 
             break;
         }
         case UIGrindEvent::STOPPED: {
+            if (event_data.resync && !ui_manager_->state_machine->is_grind_flow()) {
+                break;  // resync to IDLE while the UI is already off the grind screens: nothing to undo
+            }
             cancel_timers();
             chart_updates_enabled_ = false;
             ui_manager_->switch_to_state(UIState::READY);

@@ -45,7 +45,7 @@ python3 tools/grinder.py analyze
 - **State events** (phase changes, COMPLETED, TIMEOUT, STOPPED, pulses) use their own 10-slot queue; progress can never push them out
 - **Progress** goes into a 16-deep queue of compact `GrindProgressSample`s (one per 20 ms control cycle, the chart needs each one); when the UI is more than 320 ms behind, the oldest sample is dropped and the drop count is logged (`UI behind`)
 - The UI task delivers both in emit order (global sequence number); progress older than the last applied state is skipped
-- **Resync**: a state event that cannot be queued, or a gap in the state-event numbers, makes the UI rebuild its state from the controller's current phase (`make_phase_event`), once per loss, logged as `Resync to phase`
+- **Resync**: a state event that cannot be queued, or a gap in the state-event numbers, makes the UI rebuild its state from the controller's current phase (`make_phase_event`), once per loss, logged as `Resync to phase`; a resync to IDLE is ignored once the UI has left the grind screens (`StateMachine::is_grind_flow()`)
 - Stress-test flags (debug builds only): `DEBUG_UI_STALL_MS` (slows every UI cycle), `DEBUG_UI_DROP_STATE_EVENT_EVERY` (treats every Nth state event as lost)
 
 **Grind Phases:**

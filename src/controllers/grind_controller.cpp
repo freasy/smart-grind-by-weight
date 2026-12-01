@@ -1059,7 +1059,12 @@ void GrindController::process_queued_ui_events() {
         if (have_state && (!have_sample || sequence_before(state_event.sequence, sample.sequence))) {
             xQueueReceive(ui_event_queue, &state_event, 0);  // single consumer: the peeked event
             if (!sequence_before(ui_resync_sequence_, state_event.sequence)) {
-                continue;  // older than the last resync, which already showed the phase it led to
+                // Older than the last resync, which already showed the phase it led to.
+                // Still count it, so the next event is not taken for a gap.
+                if (sequence_before(ui_last_state_sequence_, state_event.state_sequence)) {
+                    ui_last_state_sequence_ = state_event.state_sequence;
+                }
+                continue;
             }
             if (state_event.state_sequence != ui_last_state_sequence_ + 1) {
                 LOG_BLE("WARNING: UI state event gap (expected #%lu, got #%lu) - UI will resync\n",
@@ -1107,6 +1112,10 @@ void GrindController::resync_ui() {
     if (sequence_before(ui_last_state_sequence_, state_sequence)) {
         ui_last_state_sequence_ = state_sequence;
     }
+    // Accepted race: this reads the grind task's members (phase, weights, error text)
+    // from the UI task without a lock, so a phase change during the read can mix two
+    // phases' values. The next state event then corrects the screen, and the UI
+    // handlers are idempotent; resyncs only follow a lost event.
     GrindEventData snapshot = make_phase_event(phase);
     snapshot.sequence = sequence;
     snapshot.resync = true;

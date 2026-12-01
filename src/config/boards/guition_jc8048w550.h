@@ -112,9 +112,15 @@
 #ifndef HW_MOTOR_RELAY_PIN
 #define HW_MOTOR_RELAY_PIN 12                                                  // DRI0042 PWM (SD CLK, microSD contact 5)
 #endif
+#ifndef HW_MOTOR_IN1_PIN  // a test build may override the drive settings (docs/DEVELOPMENT.md)
 #define HW_MOTOR_IN1_PIN 11                                                    // DRI0042 IN1 (SD CMD, contact 3)
+#endif
+#ifndef HW_MOTOR_IN2_PIN
 #define HW_MOTOR_IN2_PIN 13                                                    // DRI0042 IN2 (SD DAT0, contact 7); low = forward only, reverse unused
+#endif
+#ifndef HW_MOTOR_DRIVE_ID
 #define HW_MOTOR_DRIVE_ID 1                                                    // H-bridge, soft start, braking stop
+#endif
 #define HW_MOTOR_LATENCY_TO_COAST_RATIO 1.0f                                   // Braking stop: tune on the real motor (likely < 1)
 #ifndef HW_MOTOR_SOFT_START_MS
 #define HW_MOTOR_SOFT_START_MS 300                                             // Ramp 40 % -> 100 % duty

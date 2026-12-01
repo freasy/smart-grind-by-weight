@@ -208,7 +208,7 @@ The motor pin is an LEDC PWM output on every board (`Grinder`, `src/hardware/gri
 
 Why 40 %: the supply mainly delivers current while the output is on, roughly duty² × stall current at standstill (PG42-775: ~14 A stalled, so ~2.2 A at 40 %, ~5 A at 60 %, below the 6.5 A of the LRS-150-24). The ramp must end before `HW_GRINDER_SETTLING_TIME_MS` (checked at compile time). Ramp time and start duty still need tuning on the real motor, with the current measured.
 
-**Scope check without a motor:** build the real env with the motor on header P4, `PLATFORMIO_BUILD_FLAGS="-DHW_MOTOR_RELAY_PIN=17" pio run -e guition-jc8048w550 -t upload`, switch the grinder to time-only mode (so the HX711 driver leaves GPIO17 alone) and probe GPIO17 during a time grind, STOP, PULSE and the Motor Test (IN1/IN2 stay on the SD slot). The boot log line `[MOTOR] GPIO 17, PWM 10000 Hz: soft start 40% -> 100% in 299 ms` confirms the settings. The mock envs never drive the motor pins.
+**Scope check without a motor:** build the real env with the motor on header P4, `PLATFORMIO_BUILD_FLAGS="-DHW_MOTOR_RELAY_PIN=17" pio run -e guition-jc8048w550 -t upload`, switch the grinder to time-only mode (so the HX711 driver leaves GPIO17 alone) and probe GPIO17 during a time grind, STOP, PULSE and the Motor Test (IN1/IN2 stay on the SD slot). The boot log line `[MOTOR] GPIO 17, PWM 10000 Hz: soft start 40% -> 100% in 299 ms` confirms the settings. The mock envs never drive the motor pins. The same probe covers the Waveshare's plain on/off drive: add `-DHW_MOTOR_SOFT_START_MS=0 -DHW_MOTOR_IN1_PIN=-1 -DHW_MOTOR_IN2_PIN=-1 -DHW_MOTOR_DRIVE_ID=0` and the output must stay high (no PWM edges) for the whole run and drop at once on STOP.
 
 ### Known Limits
 

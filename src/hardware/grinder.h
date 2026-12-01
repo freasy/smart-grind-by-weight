@@ -37,6 +37,7 @@ private:
     portMUX_TYPE motor_lock_ = portMUX_INITIALIZER_UNLOCKED;
     bool motor_running_ = false;
     uint32_t ramp_duty_ = 0;
+    int64_t pulse_deadline_us_ = 0;  // end of the running pulse (esp_timer time), 0 = none
 
     // Motor settling tracking
     unsigned long motor_start_time;
@@ -48,6 +49,7 @@ private:
     bool init_pwm();
     void motor_on(bool soft_start);
     void motor_off();
+    void motor_off_locked();  // motor_lock_ held
     static void pulse_timer_callback(void* arg);
     static void ramp_timer_callback(void* arg);
     void emit_background_change(bool active);

@@ -62,21 +62,24 @@ void Grinder::init(int pin) {
 }
 
 bool Grinder::init_pwm() {
-    if (kHasHBridge) {
-        // Brake until the first start (the pins' pull-ups held the bridge idle)
-        pinMode(HW_MOTOR_IN1_PIN, OUTPUT);
-        pinMode(HW_MOTOR_IN2_PIN, OUTPUT);
-        set_bridge(false);
-    }
-
     // Arduino's LEDC layer keeps the channel bookkeeping (the Guition backlight
     // uses it with an automatic channel); duty writes go straight to the IDF
-    // driver on the same, fixed channel.
+    // driver on the same, fixed channel. The PWM output is driven low first, so
+    // it is never live while the direction pins below change.
     if (!ledcAttachChannel(motor_pin, HW_MOTOR_PWM_FREQ_HZ, HW_MOTOR_PWM_RESOLUTION_BITS, HW_MOTOR_LEDC_CHANNEL)) {
         LOG_BLE("ERROR: Motor PWM setup failed on GPIO %d\n", motor_pin);
         return false;
     }
     write_duty(0);
+
+    if (kHasHBridge) {
+        // Brake until the first start. The pins' pull-ups hold the bridge idle
+        // (IN1 = IN2 = high); with both outputs preloaded low, enabling IN2 before
+        // IN1 passes through forward at 0 % duty (1,0) to brake (0,0), never reverse.
+        set_bridge(false);
+        pinMode(HW_MOTOR_IN2_PIN, OUTPUT);
+        pinMode(HW_MOTOR_IN1_PIN, OUTPUT);
+    }
 
     const esp_timer_create_args_t pulse_timer_args = {
         .callback = &Grinder::pulse_timer_callback,
@@ -143,11 +146,15 @@ void Grinder::motor_on(bool soft_start) {
 
 void Grinder::motor_off() {
     portENTER_CRITICAL(&motor_lock_);
-    motor_running_ = false;
-    set_bridge(false);  // H-bridge: brake at once, whatever the PWM input does
-    write_duty(0);
+    motor_off_locked();
     portEXIT_CRITICAL(&motor_lock_);
+}
 
+void Grinder::motor_off_locked() {
+    motor_running_ = false;
+    pulse_deadline_us_ = 0;  // any stop also ends a pulse
+    set_bridge(false);       // H-bridge: brake at once, whatever the PWM input does
+    write_duty(0);
     esp_timer_stop(ramp_timer_);  // not running: ESP_ERR_INVALID_STATE, nothing to do
 }
 
@@ -171,10 +178,21 @@ void Grinder::ramp_timer_callback(void* arg) {
 }
 
 void Grinder::pulse_timer_callback(void* arg) {
-    // esp_timer task: end of a pulse
+    // esp_timer task: end of a pulse. A callback that runs late, after the next
+    // pulse already started, comes before that pulse's deadline and is ignored.
     auto* grinder = static_cast<Grinder*>(arg);
-    grinder->motor_off();
-    grinder->pulse_ended_.store(true);
+
+    portENTER_CRITICAL(&grinder->motor_lock_);
+    const bool this_pulse_ends = grinder->pulse_deadline_us_ != 0 &&
+                                 esp_timer_get_time() >= grinder->pulse_deadline_us_;
+    if (this_pulse_ends) {
+        grinder->motor_off_locked();
+    }
+    portEXIT_CRITICAL(&grinder->motor_lock_);
+
+    if (this_pulse_ends) {
+        grinder->pulse_ended_.store(true);
+    }
 }
 
 void Grinder::start() {
@@ -234,13 +252,21 @@ void Grinder::start_pulse(uint32_t duration_ms) {
     if (!initialized) return;
 
     esp_timer_stop(pulse_timer_);
+    portENTER_CRITICAL(&motor_lock_);
+    pulse_deadline_us_ = 0;  // a late callback of the last pulse must not end this one
+    portEXIT_CRITICAL(&motor_lock_);
     pulse_ended_.store(false);
     pulse_active = true;
     grinding = true;
     motor_start_time = millis();
 
     motor_on(HW_MOTOR_SOFT_START_PULSES != 0);
-    const esp_err_t result = esp_timer_start_once(pulse_timer_, static_cast<uint64_t>(duration_ms) * 1000);
+    const uint64_t duration_us = static_cast<uint64_t>(duration_ms) * 1000;
+    portENTER_CRITICAL(&motor_lock_);
+    pulse_deadline_us_ = esp_timer_get_time() + static_cast<int64_t>(duration_us);  // the timer fires at or after it
+    portEXIT_CRITICAL(&motor_lock_);
+
+    const esp_err_t result = esp_timer_start_once(pulse_timer_, duration_us);
     if (result != ESP_OK) {
         // Without the timer the pulse would not end: switch off at once.
         LOG_BLE("ERROR: Motor pulse timer failed (%s), motor off\n", esp_err_to_name(result));

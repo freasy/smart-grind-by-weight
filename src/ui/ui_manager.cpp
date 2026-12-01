@@ -1,6 +1,7 @@
 #include "ui_manager.h"
 #include "ui_metrics.h"
 #include <Arduino.h>
+#include <esp_system.h>
 #include <Preferences.h>
 #include <cmath>
 #include "../config/constants.h"
@@ -133,6 +134,8 @@ void UIManager::update() {
     if (screen_timeout_controller_) {
         screen_timeout_controller_->update();
     }
+
+    check_missing_load_cell();
 
     bool ota_cycle_consumed = false;
     if (ota_data_export_controller_) {
@@ -412,6 +415,51 @@ void UIManager::refresh_auto_action_settings() {
     uint32_t now = millis();
     auto_actions_.last_auto_start_ms = now;
     auto_actions_.last_auto_return_ms = now;
+}
+
+void UIManager::check_missing_load_cell() {
+    if (load_cell_check_done_ || !hardware_manager || !state_machine || !hardware_manager->has_load_cell()) {
+        return;
+    }
+    WeightSensor* sensor = hardware_manager->get_weight_sensor();
+    if (!sensor) {
+        return;
+    }
+
+    using HardwareFault = WeightSensor::HardwareFault;
+    const HardwareFault fault = sensor->get_hardware_fault();
+    if (fault == HardwareFault::NONE) {
+        if (sensor->is_data_ready()) {
+            load_cell_check_done_ = true;  // the load cell answers
+        }
+        return;  // hardware setup still running
+    }
+    if (fault != HardwareFault::NOT_CONNECTED && fault != HardwareFault::NO_DATA) {
+        load_cell_check_done_ = true;  // a load cell is there but misconfigured: keep its warning
+        return;
+    }
+    // Wait for a screen the dialog can return to.
+    if (!state_machine->is_state(UIState::READY) && !state_machine->is_state(UIState::CALIBRATION)) {
+        return;
+    }
+
+    load_cell_check_done_ = true;
+    LOG_BLE("[LOAD_CELL] No load cell found at boot (fault %d): offering time-only mode\n", static_cast<int>(fault));
+    show_confirmation(
+        "NO LOAD CELL",
+        "No load cell was found.\n\nSwitch to time-only mode? The grinder then grinds by time only."
+        "\n\nThe grinder restarts.",
+        "SWITCH",
+        lv_color_hex(THEME_COLOR_ACCENT),
+        [this]() {
+            if (!hardware_manager->save_load_cell_installed(false)) {
+                return;  // not saved: the dialog closes, nothing changes
+            }
+            LOG_BLE("[LOAD_CELL] Switched to time-only mode from the boot check, restarting\n");
+            delay(100);
+            esp_restart();
+        },
+        "KEEP");
 }
 
 void UIManager::update_auto_actions() {

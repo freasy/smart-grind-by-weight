@@ -157,6 +157,10 @@ private:
     void create_ui();
     void update_auto_actions();
     void update_screen_background();
+    // Once per boot: if the load cell is set to installed but no HX711 answers,
+    // offer to switch to time-only mode (never switches on its own).
+    void check_missing_load_cell();
+    bool load_cell_check_done_ = false;
     
     // State-specific update methods
 

@@ -43,7 +43,7 @@ private:
     void refresh_idle_view(bool force);
     void render_idle_rows();
     void render_grind_rows();
-    void record_last_result(float final_weight);
+    void record_last_result(float final_weight, uint32_t motor_time_ms);
     uint32_t session_elapsed_ms() const;
 
     static void on_mode_selected(int index, void* user_data);
@@ -75,6 +75,10 @@ private:
     float last_weight_ = 0.0f;
     float last_target_weight_ = 0.0f;
     float last_time_s_ = 0.0f;
+
+    // Profile names the list rows were built from (rebuilt only when they change)
+    int listed_count_ = -1;
+    char listed_names_[USER_PROFILE_MAX_COUNT][USER_PROFILE_NAME_MAX_LENGTH] = {};
 
     // What the idle dashboard shows, to redraw only on changes
     int shown_profile_ = -1;

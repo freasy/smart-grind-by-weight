@@ -306,6 +306,16 @@ void GrindingScreenChart::reset_chart_data() {
 }
 
 void GrindingScreenChart::set_time_mode(bool enabled) {
+#if HW_DISPLAY_NATIVE_LAYOUT
+    // The grinding controller sets the mode on every progress event (50/s);
+    // re-applying an unchanged mode redraws the whole chart each time, which
+    // the big display cannot afford. Target changes come through
+    // update_target_weight()/update_target_time() directly.
+    if (time_mode_applied && enabled == time_mode) {
+        return;
+    }
+    time_mode_applied = true;
+#endif
     time_mode = enabled;
     if (time_mode) {
         update_target_time(target_time_seconds);
@@ -327,7 +337,7 @@ void GrindingScreenChart::embed(lv_obj_t* parent) {
     lv_obj_add_flag(weight_spangroup, LV_OBJ_FLAG_HIDDEN);
     lv_obj_set_flex_grow(chart, 1);
     lv_obj_clear_flag(screen, LV_OBJ_FLAG_HIDDEN);
-    visible = true;
+    visible = false;  // shown inside the host; GrindingScreen::is_visible() is about its own screen
     embedded = true;
 }
 #endif

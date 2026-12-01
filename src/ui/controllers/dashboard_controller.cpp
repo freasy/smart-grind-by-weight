@@ -3,6 +3,7 @@
 #if HW_DISPLAY_NATIVE_LAYOUT
 #include <Arduino.h>
 #include <cstdio>
+#include <cstring>
 #include "../../controllers/grind_events.h"
 #include "../../controllers/grind_mode_traits.h"
 #include "../ui_manager.h"
@@ -233,7 +234,7 @@ void DashboardUIController::handle_grind_event(const GrindEventData& event_data)
             taring_ = false;
             live_weight_ = event_data.final_weight;
             live_flow_ = 0.0f;
-            record_last_result(event_data.final_weight);
+            record_last_result(event_data.final_weight, event_data.grind_time_ms);
             render_grind_rows();
             break;
         case UIGrindEvent::TIMEOUT:
@@ -242,13 +243,6 @@ void DashboardUIController::handle_grind_event(const GrindEventData& event_data)
             live_weight_ = event_data.error_weight;
             live_flow_ = 0.0f;
             screen.show_error(event_data.error_message ? event_data.error_message : "Error");
-            render_grind_rows();
-            break;
-        case UIGrindEvent::PULSE_COMPLETED:
-            live_weight_ = event_data.current_weight;
-            if (has_last_result_) {
-                last_weight_ = event_data.current_weight;  // a time-mode pulse adds to the result
-            }
             render_grind_rows();
             break;
         default:
@@ -295,6 +289,22 @@ void DashboardUIController::rebuild_profile_list() {
     const ProfileController& profiles = *ui_manager_->profile_controller;
     const GrindMode mode = ui_manager_->current_mode;
     const int count = profiles.get_home_profile_count();
+
+    // Coming back from a grind changes nothing in the list: keep the rows (a
+    // rebuild redraws the middle column). Targets and the selection are
+    // refreshed by refresh_idle_view().
+    bool unchanged = count == listed_count_;
+    for (int i = 0; unchanged && i < count; ++i) {
+        unchanged = std::strncmp(listed_names_[i], profiles.get_profile_name(i), USER_PROFILE_NAME_MAX_LENGTH) == 0;
+    }
+    if (unchanged) {
+        return;
+    }
+    listed_count_ = count;
+    for (int i = 0; i < count; ++i) {
+        std::strncpy(listed_names_[i], profiles.get_profile_name(i), USER_PROFILE_NAME_MAX_LENGTH - 1);
+        listed_names_[i][USER_PROFILE_NAME_MAX_LENGTH - 1] = '\0';
+    }
 
     const char* names[USER_PROFILE_MAX_COUNT];
     char value_texts[USER_PROFILE_MAX_COUNT][kProfileValueTextSize];
@@ -402,14 +412,15 @@ void DashboardUIController::render_grind_rows() {
     screen.set_data_row(kRowFifth, "Pulses", text);
 }
 
-void DashboardUIController::record_last_result(float final_weight) {
+void DashboardUIController::record_last_result(float final_weight, uint32_t motor_time_ms) {
     const GrindSessionDescriptor& session = ui_manager_->grind_controller->get_session_descriptor();
     has_last_result_ = true;
     last_mode_ = session.mode;
     last_weight_ = final_weight;
     last_target_weight_ = session.target_weight;
-    last_time_s_ = session.mode == GrindMode::TIME ? session.target_time_ms / 1000.0f
-                                                   : session_elapsed_ms() / 1000.0f;
+    // A time grind reports its measured motor time; a weight grind has the clock.
+    last_time_s_ = (session.mode == GrindMode::TIME && motor_time_ms > 0) ? motor_time_ms / 1000.0f
+                                                                           : session_elapsed_ms() / 1000.0f;
 }
 
 uint32_t DashboardUIController::session_elapsed_ms() const {

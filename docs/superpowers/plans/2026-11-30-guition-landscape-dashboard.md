@@ -58,4 +58,5 @@ Completed (time mode): the GRIND button becomes `[ OK ]` + `[ PULSE ]`; weight m
 
 - Built as planned: dashboard screen + controller, grind buttons moved into the left column, chart embedded in the Graph tab, auto-switch to Graph at grind start and back to Profiles on READY.
 - Bench findings fixed: the grind clock counted taring and settling (now starts with the motor, capped at the target in time mode); chart redraws at grind-sample rate stalled the UI and dropped events (now ~10 redraws/s, ~120 points, rows at 10 Hz). Remaining lines and a 2-px wrap were the #3 copy-back issue, fixed there.
-- Added for the time-only mode (#8): `show_scale_data_` hides graph, tab switch and weight rows.
+- Architecture as built: not an `IGrindingScreen` as first planned, but a chained grind-event dispatcher (`DashboardUIController::dispatch_event` runs after `GrindingUIController`, which still drives every grind) plus the grind chart embedded from `GrindingScreen` (`embed_chart()`).
+- Prepared for the time-only mode (#8): `show_scale_data_` (a constant `true` for now) hides graph, tab switch and weight rows; #8 M5 wires it to the load-cell setting.

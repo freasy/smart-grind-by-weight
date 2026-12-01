@@ -40,6 +40,7 @@ private:
     static const uint16_t MAX_DRAWN_POINTS = 120;
     uint16_t samples_per_point = MIN_SAMPLES_PER_POINT;
     uint16_t samples_since_point = 0;
+    bool time_mode_applied = false;  // set_time_mode() ran once; later calls with the same mode do nothing
 #endif
 
 public:

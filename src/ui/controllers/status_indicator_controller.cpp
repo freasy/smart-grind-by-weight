@@ -85,7 +85,9 @@ void StatusIndicatorController::update_grind_clock() {
     }
 
     const uint32_t now = millis();
-    if (!grind_clock_.is_started()) {
+    // The landscape dashboard shows the grind time itself, where this label
+    // would cover the profile name.
+    if (!grind_clock_.is_started() || ui_manager_->is_dashboard_active()) {
         lv_obj_add_flag(grind_clock_label_, LV_OBJ_FLAG_HIDDEN);
         return;
     }

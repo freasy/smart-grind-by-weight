@@ -76,7 +76,17 @@ python3 tools/grinder.py analyze
 - **Ready screen**: one tab per profile in list order (at most `HW_MAX_PROFILES`), MENU tab last, page dots at the bottom; the MENU tab index equals the number of profile tabs (`UIManager::menu_tab_index()`)
 - **Storage** (NVS namespace `grinder`, see `profile_store.h`): `profiles` = self-describing blob (header: version, header size, entry size, count; readers skip unknown appended fields), `prof_sel` = selected index (own key, so a swipe does not rewrite the list), `prof_next` = next id (survives a list rebuild so logged ids are not reused). A blob this firmware cannot parse is copied to `profiles_bak` before the list is rebuilt. The legacy keys `profile`, `weight0-2`, `time0-2` are migrated once on first boot and left untouched (an older firmware still reads them, but does not see edits made in the new firmware)
 - **Memory**: on the Waveshare board LVGL objects use internal RAM. The profile list rows exist only while the list is shown; the profile page and the name page (text field + keyboard) are created when opened and deleted after leaving. `[HEAP]` log lines (`log_internal_heap`) report free internal RAM before and after task creation, around the editor pages and at the end of a grind
-- **Lifetime stats**: the Single/Double/Custom shot counters are weight buckets (≤10 g / ≤22 g / more), not profile-based
+- **Lifetime stats**: the Single/Double/Custom shot counters are weight buckets (≤10 g / ≤22 g / more), not profile-based; time-only grinds are counted apart (see below)
+
+**Time-only mode (no load cell):** for grinders built without an HX711 (plan: docs/superpowers/plans/2026-11-30-time-only-mode.md)
+- **Setting**: Menu → Grind Settings → Load Cell "Installed" (pref namespace `load_cell`, key `installed`, bool, default true). A change asks for a restart; `HardwareManager::has_load_cell()` is read once at boot and is the single source for every layer
+- **Boot**: no weight sampling task (the health check expects none), no CALIBRATION boot state, no load-cell diagnostics (`DiagnosticsController::update` returns early)
+- **Mode**: `ProfileController::set_time_only()` makes the effective grind mode TIME; the stored `grind_mode` and the profiles' weights are kept for when the load cell is switched back on. Swipe and radio mode changes are ignored
+- **Grind**: `GrindController::set_load_cell_installed(false)`: SETUP starts the motor and goes straight to TIME_GRINDING, FINAL_SETTLING goes straight to COMPLETED; no tare, settling, weight reads, negative-weight failsafe, instability check or load-cell fault guard. Timeout (target + 15 s), STOP and PULSE unchanged. `GrindEventData::grind_time_ms` carries the motor time
+- **UI**: load-cell features greyed with `style_as_unavailable()` (ui_helpers) plus "Needs a load cell" hints, which exist only in time-only mode. The grinding screen is forced to the arc layout: elapsed time, "/ target" or "+N pulses", ring = time progress. Auto actions are off
+- **Logs/stats**: `GrindSession::flags` bit `GRIND_SESSION_FLAG_NO_LOAD_CELL` (was `reserved[0]`, same layout), weights 0, no measurement time series; statistics count `time_only_grinds` (was snapshot `reserved0`) instead of weight buckets, kg and accuracy. BLE info/session dump and the export tool (`load_cell` column, NULL weights) show n/a
+- **Boot check**: load cell set to installed but the HX711 reports NOT_CONNECTED or NO_DATA → once per boot a popup offers time-only mode (SWITCH restarts, KEEP stays)
+- **Testing**: the Guition bench has no HX711 wired, so its real (non-mock) env is a no-load-cell rig
 
 **Color Scheme (RGB565):**
 - `COLOR_PRIMARY`: 0xFF0000 (Red) - Primary theme color

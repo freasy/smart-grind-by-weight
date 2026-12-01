@@ -26,6 +26,7 @@ Complete build instructions, parts list, and usage guide for the Smart Grind-by-
     - [Grinding Profiles](#grinding-profiles)
     - [Navigation](#navigation)
     - [Grind Settings](#grind-settings)
+    - [Grinders Without a Load Cell (Time-Only Mode)](#grinders-without-a-load-cell-time-only-mode)
     - [Basic Operation](#basic-operation)
     - [Quick Scale View](#quick-scale-view)
     - [Display Modes](#display-modes)
@@ -321,6 +322,7 @@ Upgrading from a firmware with the three fixed profiles keeps your SINGLE/DOUBLE
 
 ### Grind Settings
 Access **Menu → Grind Settings** to configure:
+- **Load Cell → Installed**: Turn off for a grinder built without a load cell (see below). Changing it asks to restart the grinder.
 - **Swipe Gestures**: Enable/disable vertical swipe gestures for mode switching (default: disabled)
 - **Time Mode**: Directly toggle between Weight and Time modes regardless of swipe setting
 - **Start on Cup**: Start the active profile automatically when the scale gains ≈50 g within ~2 s (after a short post-boot warmup)
@@ -332,6 +334,19 @@ Access **Menu → Grind Settings** to configure:
   - **"Keep purge grinds from now on" checkbox**: Appears during purge confirmation - switches to Prime mode when checked
 
   *Explanation:* The time between motor start and grinds hitting the cup (grind latency) is used to predict the coast time (how long grinds will keep coming after the motor is disengaged). Purging clears stale coffee and saturates the grinder with fresh grounds, ensuring accurate latency detection. If you prefer to keep all coffee without manual intervention, select Prime mode.
+
+### Grinders Without a Load Cell (Time-Only Mode)
+A grinder built without a load cell works as a pure time-based grinder. Turn it on in **Menu → Grind Settings → Load Cell**: switch **Installed** off and confirm **RESTART**. Switch it back on the same way.
+
+In time-only mode:
+- **Grinding** uses each profile's time target. GRIND starts the motor right away (nothing to tare) and stops it at the target time. STOP, the safety timeout (target + 15 s) and the **PULSE** button after a grind work as usual.
+- **The grinding screen** shows the elapsed time large, the target below it ("/ 5.0s") and fills the ring with the time progress. After extra pulses it shows "+2 pulses".
+- **Profiles** keep their weight targets, but only the time is used. The profile list shows the times; on a profile's page the Weight row is greyed.
+- **Load-cell features are greyed** with the hint "Needs a load cell": the Scale view, Calibrate and Tune Pulses, the Weight mode, swipe switching, Start on Cup / Return on Removal and the purge settings. Diagnostics show "Not installed" and the scale values in System Info show "n/a".
+- **No calibration screen** at start and no load-cell warnings.
+- **Logs and statistics**: grinds are still logged (marked "no load cell", without weights), and Lifetime Stats count them as **Time-only Grinds** instead of single/double/custom shots and total weight. The analysis report shows their weights as n/a.
+
+If the load cell is set to installed but none answers at start, the grinder offers to switch to time-only mode (**SWITCH** restarts, **KEEP** leaves the setting as it is). It never switches on its own.
 
 ### Basic Operation
 These steps describe the default grind-by-weight workflow:
@@ -392,6 +407,7 @@ Main Screen (swipe left/right between tabs, up/down to toggle weight/time mode i
     |   |   \-- Screensaver brightness slider
     |   |
     |   \-- Grind Settings
+    |       |-- Load Cell: Installed toggle (off = time-only mode, applies after a restart)
     |       |-- Swipe Gestures toggle (enable/disable vertical swipes)
     |       |-- Time Mode toggle (direct weight/time mode selection)
     |       |-- Start on Cup toggle (start when ≈50 g arrives within ~2 s)

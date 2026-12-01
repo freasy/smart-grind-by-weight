@@ -92,7 +92,8 @@ struct GrindSession {
     uint8_t max_pulse_attempts;       // 62
     uint8_t pulse_count;              // 63
     uint8_t termination_reason;       // 64 (enum GrindTerminationReason)
-    uint8_t reserved[3];              // 65-67
+    uint8_t flags;                    // 65 (bit 0 = no load cell / time-only mode; was reserved[0])
+    uint8_t reserved[2];              // 66-67
 
     char    result_status[16];        // 68-83 (null-terminated)
 };

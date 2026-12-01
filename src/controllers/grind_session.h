@@ -9,4 +9,5 @@ struct GrindSessionDescriptor {
     uint32_t target_time_ms = 0;     // milliseconds
     float tolerance = 0.0f;          // grams
     uint8_t profile_id = 0;          // active profile index
+    bool load_cell = true;           // false: time-only mode, nothing was weighed
 };

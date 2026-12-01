@@ -24,7 +24,7 @@ struct StatisticsSnapshot {
     float accuracy_sum = 0.0f;
     uint32_t pulse_sample_count = 0;
     float pulse_sum = 0.0f;
-    uint32_t reserved0 = 0; // Reserved for future expansion / alignment
+    uint32_t time_only_grinds = 0;  // grinds without a load cell (was reserved0, 0 in older snapshots)
     uint32_t reserved1 = 0;
 };
 
@@ -35,8 +35,10 @@ public:
     void init(Preferences* prefs);
 
     // Update methods - called by various system components
+    // `weighed` is false in time-only mode (no load cell): such a grind counts as a
+    // time-mode grind and a time-only grind, but not in the weight buckets or total kg.
     void update_grind_session(float final_weight, float error_grams, uint8_t pulse_count,
-                              bool is_weight_mode, uint32_t motor_time_ms);
+                              bool is_weight_mode, uint32_t motor_time_ms, bool weighed = true);
     void update_motor_test(uint32_t duration_ms);
     void update_time_pulse();
     void update_uptime(uint32_t minutes_to_add);
@@ -53,6 +55,7 @@ public:
     float get_total_weight_kg() const;
     uint32_t get_weight_mode_grinds() const;
     uint32_t get_time_mode_grinds() const;
+    uint32_t get_time_only_grinds() const;
     uint32_t get_time_pulses() const;
     float get_avg_accuracy_g() const;
     uint32_t get_total_pulses() const;

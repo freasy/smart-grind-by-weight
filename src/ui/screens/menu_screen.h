@@ -43,6 +43,7 @@ private:
     lv_obj_t* stat_mode_grinds_label;
     lv_obj_t* stat_avg_accuracy_label;
     lv_obj_t* stat_total_pulses_label;
+    lv_obj_t* stat_time_only_grinds_label = nullptr;  // only built when time-only grinds exist
     
     // Menu toggle elements
     lv_obj_t* ble_toggle;

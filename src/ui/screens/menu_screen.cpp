@@ -596,6 +596,10 @@ void MenuScreen::create_stats_page(lv_obj_t* parent) {
     create_data_label(parent, "Device Uptime:", &stat_device_uptime_label, true);
     create_data_label(parent, "Total Weight:", &stat_total_weight_label, true);
     create_data_label(parent, "Mode (W/T):", &stat_mode_grinds_label, true);
+    if (is_time_only() || statistics_manager.get_time_only_grinds() > 0) {
+        // Time-only grinds are counted apart: they have no weight bucket or accuracy
+        create_data_label(parent, "Time-only Grinds:", &stat_time_only_grinds_label, true);
+    }
     create_data_label(parent, "Avg Accuracy:", &stat_avg_accuracy_label, true);
     create_data_label(parent, "Total Pulses:", &stat_total_pulses_label, true);
 
@@ -909,6 +913,10 @@ void MenuScreen::refresh_statistics(bool show_overlay) {
                  statistics_manager.get_weight_mode_grinds(),
                  statistics_manager.get_time_mode_grinds());
         lv_label_set_text(stat_mode_grinds_label, mode_text);
+
+        if (stat_time_only_grinds_label) {
+            set_label_text_int(stat_time_only_grinds_label, statistics_manager.get_time_only_grinds());
+        }
 
         // Average accuracy
         char accuracy_text[32];

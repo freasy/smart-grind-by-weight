@@ -75,12 +75,22 @@ void StatisticsManager::init(Preferences* prefs) {
 }
 
 void StatisticsManager::update_grind_session(float final_weight, float error_grams, uint8_t pulse_count,
-                                             bool is_weight_mode, uint32_t motor_time_ms) {
+                                             bool is_weight_mode, uint32_t motor_time_ms, bool weighed) {
     if (!initialized_) return;
 
     StatsLockGuard lock(g_stats_mutex);
 
     snapshot_.total_grinds++;
+
+    if (!weighed) {
+        // Time-only mode: no weight, so no shot bucket, total kg or accuracy.
+        snapshot_.time_mode_grinds++;
+        snapshot_.time_only_grinds++;
+        add_motor_runtime_ms_locked(motor_time_ms);
+        mark_dirty_locked();
+        persist_locked(true);
+        return;
+    }
 
     if (final_weight <= 10.0f) {
         snapshot_.single_shots++;
@@ -224,6 +234,12 @@ uint32_t StatisticsManager::get_time_mode_grinds() const {
     if (!initialized_) return 0;
     StatsLockGuard lock(g_stats_mutex);
     return snapshot_.time_mode_grinds;
+}
+
+uint32_t StatisticsManager::get_time_only_grinds() const {
+    if (!initialized_) return 0;
+    StatsLockGuard lock(g_stats_mutex);
+    return snapshot_.time_only_grinds;
 }
 
 uint32_t StatisticsManager::get_time_pulses() const {

@@ -98,6 +98,9 @@ void GrindLogger::start_grind_session(const GrindSessionDescriptor& descriptor, 
     current_session->tolerance = descriptor.tolerance;
     current_session->grind_mode = static_cast<uint8_t>(descriptor.mode);
     current_session->target_time_ms = descriptor.target_time_ms;
+    if (!descriptor.load_cell) {
+        current_session->flags |= GRIND_SESSION_FLAG_NO_LOAD_CELL;
+    }
     current_session->start_weight = start_weight;
     current_session->max_pulse_attempts = GRIND_MAX_PULSE_ATTEMPTS;
     current_session->time_error_ms = 0;
@@ -173,12 +176,14 @@ void GrindLogger::end_grind_session(const char* final_result, float final_weight
 
     if (is_successful_grind) {
         bool is_weight_mode = (mode == GrindMode::WEIGHT);
+        bool weighed = !(current_session->flags & GRIND_SESSION_FLAG_NO_LOAD_CELL);
         statistics_manager.update_grind_session(
             final_weight,
             current_session->error_grams,
             pulse_count,
             is_weight_mode,
-            current_session->total_motor_on_time_ms
+            current_session->total_motor_on_time_ms,
+            weighed
         );
     }
 
@@ -292,18 +297,23 @@ void GrindLogger::log_continuous_measurement(uint32_t timestamp_ms, float weight
     measurement.motor_is_on = motor_is_on;
     measurement.phase_id = phase_id;
     
-    // Track motor time changes for session summary
-    bool current_motor_state = (motor_is_on == 1);
-    if (current_motor_state && !last_motor_state) {
+    track_motor_state(motor_is_on == 1);
+
+    measurement_buffer[measurement_count++] = measurement;
+}
+
+void GrindLogger::track_motor_state(bool motor_on) {
+    if (!logging_active) {
+        return;
+    }
+    if (motor_on && !last_motor_state) {
         // Motor just turned ON
         motor_start_time = millis();
-    } else if (!current_motor_state && last_motor_state && motor_start_time > 0) {
+    } else if (!motor_on && last_motor_state && motor_start_time > 0) {
         // Motor just turned OFF, accumulate the time
         total_motor_time_ms += (millis() - motor_start_time);
     }
-    last_motor_state = current_motor_state;
-    
-    measurement_buffer[measurement_count++] = measurement;
+    last_motor_state = motor_on;
 }
 
 bool GrindLogger::flush_session_to_flash() {

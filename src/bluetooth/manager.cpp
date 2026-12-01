@@ -979,16 +979,18 @@ void BluetoothManager::update_hardware_info() {
     
     char buffer[BLE_SYSINFO_MAX_PAYLOAD_BYTES];
     
+    extern HardwareManager hardware_manager;
     snprintf(buffer, sizeof(buffer),
         "{"
-        "\"load_cell_active\":true,"
+        "\"load_cell_active\":%s,"
         "\"motor_available\":true,"
         "\"display_active\":true,"
         "\"touch_active\":true,"
         "\"ble_enabled\":true,"
         "\"wifi_available\":false,"
         "\"flash_available\":true"
-        "}"
+        "}",
+        hardware_manager.has_load_cell() ? "true" : "false"
     );
     
     sysinfo_hardware_characteristic->setValue(buffer);
@@ -1149,7 +1151,13 @@ void BluetoothManager::generate_diagnostic_report() {
     // Section 3: Runtime Diagnostics
     WeightSensor* weight_sensor = hardware_manager.get_weight_sensor();
 
-    if (weight_sensor) {
+    if (!hardware_manager.has_load_cell()) {
+        snprintf(buf, sizeof(buf),
+            "[RUNTIME DIAGNOSTICS]\n"
+            "  Load Cell Status: not installed (time-only mode)\n"
+            "\n");
+        send_chunk(buf);
+    } else if (weight_sensor) {
         // Get load cell noise measurements
         float std_dev_g = weight_sensor->get_standard_deviation_g(GRIND_SCALE_PRECISION_SETTLING_TIME_MS);
         int32_t std_dev_adc = weight_sensor->get_standard_deviation_adc(GRIND_SCALE_PRECISION_SETTLING_TIME_MS);
@@ -1599,18 +1607,35 @@ void BluetoothManager::generate_diagnostic_report() {
                             const char* term_names[] = {"COMPLETED", "TIMEOUT", "OVERSHOOT", "MAX_PULSES", "UNKNOWN"};
                             const char* term_name = (session.termination_reason < 4) ? term_names[session.termination_reason] : term_names[4];
 
-                            snprintf(buf, sizeof(buf),
-                                "\n--- Session #%lu ---\n"
-                                "  Mode: %s | Profile: %u | Status: %.16s\n"
-                                "  Target: %.1fg | Final: %.1fg | Error: %+.2fg\n"
-                                "  Total Time: %.1fs | Motor Time: %.1fs | Pulses: %u\n"
-                                "  Termination: %s\n",
-                                session.session_id,
-                                mode_name, session.profile_id, session.result_status,
-                                session.target_weight, session.final_weight, session.error_grams,
-                                session.total_time_ms / 1000.0f, session.total_motor_on_time_ms / 1000.0f, session.pulse_count,
-                                term_name
-                            );
+                            const bool weighed = !(session.flags & GRIND_SESSION_FLAG_NO_LOAD_CELL);
+                            if (weighed) {
+                                snprintf(buf, sizeof(buf),
+                                    "\n--- Session #%lu ---\n"
+                                    "  Mode: %s | Profile: %u | Status: %.16s\n"
+                                    "  Target: %.1fg | Final: %.1fg | Error: %+.2fg\n"
+                                    "  Total Time: %.1fs | Motor Time: %.1fs | Pulses: %u\n"
+                                    "  Termination: %s\n",
+                                    session.session_id,
+                                    mode_name, session.profile_id, session.result_status,
+                                    session.target_weight, session.final_weight, session.error_grams,
+                                    session.total_time_ms / 1000.0f, session.total_motor_on_time_ms / 1000.0f, session.pulse_count,
+                                    term_name
+                                );
+                            } else {
+                                // Time-only mode (no load cell): weights were not measured
+                                snprintf(buf, sizeof(buf),
+                                    "\n--- Session #%lu ---\n"
+                                    "  Mode: %s (no load cell) | Profile: %u | Status: %.16s\n"
+                                    "  Target: %.1fs | Weight: n/a | Time error: %+ldms\n"
+                                    "  Total Time: %.1fs | Motor Time: %.1fs | Pulses: %u\n"
+                                    "  Termination: %s\n",
+                                    session.session_id,
+                                    mode_name, session.profile_id, session.result_status,
+                                    session.target_time_ms / 1000.0f, (long)session.time_error_ms,
+                                    session.total_time_ms / 1000.0f, session.total_motor_on_time_ms / 1000.0f, session.pulse_count,
+                                    term_name
+                                );
+                            }
                             send_chunk(buf);
 
                             // Read and output events

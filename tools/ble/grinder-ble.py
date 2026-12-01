@@ -688,6 +688,9 @@ class GrinderBLETool:
         max_pulse_attempts = struct.unpack_from('<B', session_bytes, 58)[0]
         pulse_count = struct.unpack_from('<B', session_bytes, 59)[0]
         termination_reason = struct.unpack_from('<B', session_bytes, 60)[0]
+        # flags (was reserved[0], 0 in older logs): bit 0 = no load cell (time-only mode)
+        session_flags = struct.unpack_from('<B', session_bytes, 61)[0]
+        load_cell = 0 if (session_flags & 0x01) else 1
 
         result_bytes = session_bytes[64:80]
 
@@ -708,9 +711,11 @@ class GrinderBLETool:
             'target_weight': target_weight,
             'target_time_ms': target_time_ms,
             'tolerance': tolerance,
-            'final_weight': final_weight,
-            'start_weight': start_weight,
-            'error_grams': error_grams,
+            # Time-only sessions were not weighed: store no weights instead of zeros
+            'final_weight': final_weight if load_cell else None,
+            'start_weight': start_weight if load_cell else None,
+            'error_grams': error_grams if load_cell else None,
+            'load_cell': load_cell,
             'time_error_ms': time_error_ms,
             'total_time_ms': total_time_ms,
             'total_motor_on_time_ms': total_motor_on_time_ms,
@@ -867,6 +872,7 @@ class GrinderBLETool:
                     result_status TEXT,
                     checksum INTEGER,
                     session_size_bytes INTEGER,
+                    load_cell INTEGER DEFAULT 1,
                     received_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );""")
 
@@ -894,16 +900,17 @@ class GrinderBLETool:
             # Insert data
             
             # Build placeholders dynamically to match column count
-            _cols_sessions = """session_id, session_timestamp, profile_id, grind_mode, target_weight, target_time_ms, tolerance, final_weight, start_weight, error_grams, time_error_ms, total_time_ms, total_motor_on_time_ms, pulse_count, max_pulse_attempts, termination_reason, latency_to_coast_ratio, flow_rate_threshold, schema_version, result_status, checksum, session_size_bytes"""
+            _cols_sessions = """session_id, session_timestamp, profile_id, grind_mode, target_weight, target_time_ms, tolerance, final_weight, start_weight, error_grams, time_error_ms, total_time_ms, total_motor_on_time_ms, pulse_count, max_pulse_attempts, termination_reason, latency_to_coast_ratio, flow_rate_threshold, schema_version, result_status, checksum, session_size_bytes, load_cell"""
             _params_sessions = [
                     (
                         s['session_id'], s['session_timestamp'], s['profile_id'], s.get('grind_mode', 0),
                         s['target_weight'], s.get('target_time_ms', 0), s['tolerance'],
-                        s['final_weight'], s.get('start_weight', 0.0), s['error_grams'], s.get('time_error_ms', 0),
+                        s.get('final_weight'), s.get('start_weight'), s.get('error_grams'), s.get('time_error_ms', 0),
                         s['total_time_ms'], s['total_motor_on_time_ms'], s['pulse_count'], s.get('max_pulse_attempts', 0),
                         s.get('termination_reason', 255), s.get('latency_to_coast_ratio', 0.0), s.get('flow_rate_threshold', 0.0),
                         s.get('schema_version', LOG_SCHEMA_VERSION),
-                        s['result_status'], s.get('checksum', 0), s.get('session_size_bytes', 0)
+                        s['result_status'], s.get('checksum', 0), s.get('session_size_bytes', 0),
+                        s.get('load_cell', 1)
                     )
                     for s in sessions
                 ]

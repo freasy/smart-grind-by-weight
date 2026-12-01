@@ -350,7 +350,8 @@ default_columns = {
     'small_error_threshold': 0.0,
     'schema_version': 1,
     'checksum': 0,
-    'session_size_bytes': 0
+    'session_size_bytes': 0,
+    'load_cell': 1,  # 0 = time-only mode (no load cell): weights were not measured
 }
 for column, default_value in default_columns.items():
     if column not in sessions_df.columns:
@@ -387,7 +388,8 @@ def format_session_display(row):
     if mode == 'TIME':
         target_time_s = row.get('target_time_s', 0.0)
         delta_s = row.get('time_error_s', 0.0)
-        return f"#{row['session_id']} - {row['profile_name']} - {target_time_s:.1f}s ({delta_s:+.2f}s)"
+        no_load_cell = " (no load cell)" if row.get('load_cell', 1) == 0 else ""
+        return f"#{row['session_id']} - {row['profile_name']} - {target_time_s:.1f}s ({delta_s:+.2f}s){no_load_cell}"
     target_weight = row.get('target_weight', 0.0)
     error_grams = row.get('error_grams', 0.0)
     return f"#{row['session_id']} - {row['profile_name']} - {target_weight:.1f}g ({error_grams:+.2f}g)"
@@ -512,8 +514,12 @@ if analysis_mode == "Single Session":
                      help="Overall session length including settling phases.")
             c4.metric("Termination", session_data.get('termination_reason_name', session_data['result_status']),
                      help="Termination reason reported by the firmware.")
-            c5.metric("Final Weight (g)", f"{session_data['final_weight']:.2f}",
-                     help="Settled weight captured at session end.")
+            if session_data.get('load_cell', 1) == 0:
+                c5.metric("Final Weight (g)", "n/a",
+                          help="Time-only mode: no load cell installed, nothing was weighed.")
+            else:
+                c5.metric("Final Weight (g)", f"{session_data['final_weight']:.2f}",
+                         help="Settled weight captured at session end.")
             c6.metric("Data Resolution", f"{avg_meas_per_sec:.1f} meas/sec",
                      help="Sampling frequency during the grind. Higher values indicate more precise weight logging.")
         else:

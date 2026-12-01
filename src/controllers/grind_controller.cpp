@@ -180,6 +180,7 @@ void GrindController::start_grind(float target, uint32_t time_ms, GrindMode grin
     session_descriptor.target_time_ms = target_time_ms;
     session_descriptor.tolerance = tolerance;
     session_descriptor.profile_id = current_profile_id;
+    session_descriptor.load_cell = load_cell_installed_;
 
     // Initialize pulse tracking
     additional_pulse_count = 0;
@@ -565,6 +566,9 @@ void GrindController::update() {
         last_logged_weight = loop_data.current_weight;
         last_logged_time = loop_data.now;
         force_measurement_log = false;
+    } else if (!load_cell_installed_) {
+        // Time-only mode logs no measurements, but the session still needs its motor time.
+        grind_logger.track_motor_state(loop_data.motor_is_on == 1);
     }
     
     // Emit progress update events every cycle for responsive UI
@@ -965,6 +969,7 @@ void GrindController::emit_progress_update(const GrindLoopData& loop_data) {
 
 bool GrindController::should_log_measurements() const {
     return SYS_CONTINUOUS_LOGGING_ENABLED
+        && load_cell_installed_  // time-only mode: no weight time series
         && phase != GrindPhase::INITIALIZING
         && phase != GrindPhase::SETUP
         && phase != GrindPhase::COMPLETED

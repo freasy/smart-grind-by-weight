@@ -97,6 +97,9 @@ enum class GrindTerminationReason : uint8_t {
     UNKNOWN = 255
 };
 
+// GrindSession::flags
+#define GRIND_SESSION_FLAG_NO_LOAD_CELL 0x01  // time-only mode: weights are 0 and not measured
+
 // Session metadata - configuration snapshot and results summary
 struct GrindSession {
     // Primary
@@ -125,7 +128,8 @@ struct GrindSession {
     uint8_t  max_pulse_attempts;      // Configured max pulse attempts
     uint8_t  pulse_count;             // Pulses executed
     uint8_t  termination_reason;      // See GrindTerminationReason
-    uint8_t  reserved[3];             // Alignment + future expansion
+    uint8_t  flags;                   // GRIND_SESSION_FLAG_* (was reserved, 0 in older logs)
+    uint8_t  reserved[2];             // Alignment + future expansion
     char     result_status[16];       // Null-terminated status string
 
     GrindSession() {
@@ -181,6 +185,9 @@ public:
     void log_continuous_measurement(uint32_t timestamp_ms, float weight_grams, float weight_delta, 
                                   float flow_rate_g_per_s, uint8_t motor_is_on, uint8_t phase_id, 
                                   float motor_stop_target_weight);
+    // Accumulates the session's motor-on time. Called by log_continuous_measurement,
+    // and directly each control cycle when no measurements are logged (time-only mode).
+    void track_motor_state(bool motor_on);
     
     // Flash storage management
     bool flush_session_to_flash();          // Flush current session to flash

@@ -76,6 +76,8 @@ void format_weight(char* buffer, size_t size, float grams) {
 DashboardUIController::DashboardUIController(UIManager* manager)
     : ui_manager_(manager) {
     instance_ = this;
+    // Read once at boot like every other layer (a change needs a restart).
+    show_scale_data_ = !manager->hardware_manager || manager->hardware_manager->has_load_cell();
 }
 
 void DashboardUIController::build() {
@@ -88,6 +90,9 @@ void DashboardUIController::build() {
     handlers.user_data = this;
 
     ui_manager_->dashboard_screen.create(handlers, show_scale_data_);
+    if (!show_scale_data_) {
+        ui_manager_->dashboard_screen.set_mode_switch_available(false);  // time only without a load cell
+    }
     if (show_scale_data_) {
         ui_manager_->grinding_screen.embed_chart(ui_manager_->dashboard_screen.get_graph_container());
     }
@@ -167,6 +172,7 @@ void DashboardUIController::enter_grinding() {
         pause_start_ms_ = 0;
     } else {
         session_start_ms_ = 0;  // set when the motor starts
+        live_grind_time_ms_ = 0;
         session_end_ms_ = 0;
         session_mode_ = ui.current_mode;
         live_weight_ = 0.0f;
@@ -228,12 +234,15 @@ void DashboardUIController::handle_grind_event(const GrindEventData& event_data)
             if (event_data.event == UIGrindEvent::PROGRESS_UPDATED) {
                 live_flow_ = event_data.flow_rate > 0.0f ? event_data.flow_rate : 0.0f;
             }
+            live_grind_time_ms_ = event_data.grind_time_ms;
             break;  // drawn by update() at the clock rate
         case UIGrindEvent::COMPLETED:
             live_phase_ = GrindPhase::COMPLETED;
             taring_ = false;
             live_weight_ = event_data.final_weight;
             live_flow_ = 0.0f;
+            live_grind_time_ms_ = event_data.grind_time_ms;
+            last_pulse_count_ = event_data.pulse_count;  // repeated after every extra time-mode pulse
             record_last_result(event_data.final_weight, event_data.grind_time_ms);
             render_grind_rows();
             break;
@@ -265,6 +274,12 @@ void DashboardUIController::select_profile(int index) {
 
 void DashboardUIController::select_mode(GrindMode mode) {
     UIManager& ui = *ui_manager_;
+    // Without a load cell only time grinds exist (the switch is greyed); a
+    // WEIGHT mode here would leave GRIND doing nothing.
+    if (ui.profile_controller->is_time_only()) {
+        ui.dashboard_screen.set_mode(GrindMode::TIME);
+        return;
+    }
     if (!ui.state_machine->is_state(UIState::READY)) {
         ui.dashboard_screen.set_mode(ui.current_mode);
         return;
@@ -347,30 +362,27 @@ void DashboardUIController::refresh_idle_view(bool force) {
 }
 
 void DashboardUIController::render_idle_rows() {
+    if (!show_scale_data_) {
+        render_time_only_idle_rows();
+        return;
+    }
+
     UIManager& ui = *ui_manager_;
     DashboardScreen& screen = ui.dashboard_screen;
     char text[24];
 
-    if (show_scale_data_) {
-        WeightSensor* sensor = ui.hardware_manager ? ui.hardware_manager->get_weight_sensor() : nullptr;
-        format_weight(text, sizeof(text), sensor ? sensor->get_display_weight() : 0.0f);
-        screen.set_data_row(kRowWeight, "Scale", text);
-    } else {
-        screen.set_data_row(kRowWeight, nullptr, nullptr);
-    }
+    WeightSensor* sensor = ui.hardware_manager ? ui.hardware_manager->get_weight_sensor() : nullptr;
+    format_weight(text, sizeof(text), sensor ? sensor->get_display_weight() : 0.0f);
+    screen.set_data_row(kRowWeight, "Scale", text);
     screen.set_data_row(kRowSecond, "Mode", get_grind_mode_traits(ui.current_mode).name);
 
     if (!has_last_result_) {
         screen.set_data_row(kRowThird, "Last", "-");
         screen.set_data_row(kRowFourth, nullptr, nullptr);
     } else {
-        if (show_scale_data_) {
-            format_weight(text, sizeof(text), last_weight_);
-            screen.set_data_row(kRowThird, "Last", text);
-        } else {
-            screen.set_data_row(kRowThird, nullptr, nullptr);
-        }
-        if (show_scale_data_ && last_mode_ == GrindMode::WEIGHT) {
+        format_weight(text, sizeof(text), last_weight_);
+        screen.set_data_row(kRowThird, "Last", text);
+        if (last_mode_ == GrindMode::WEIGHT) {
             std::snprintf(text, sizeof(text), "%+.1fg", last_weight_ - last_target_weight_);
             screen.set_data_row(kRowFourth, "Diff", text);
         } else {
@@ -381,24 +393,48 @@ void DashboardUIController::render_idle_rows() {
     screen.set_data_row(kRowFifth, nullptr, nullptr);
 }
 
+// Time-only mode: no scale, no mode choice; the last grind's motor time and
+// its extra pulses.
+void DashboardUIController::render_time_only_idle_rows() {
+    DashboardScreen& screen = ui_manager_->dashboard_screen;
+    char text[24];
+
+    screen.set_data_row(kRowWeight, nullptr, nullptr);
+    screen.set_data_row(kRowSecond, nullptr, nullptr);
+    if (!has_last_result_) {
+        screen.set_data_row(kRowThird, "Last", "-");
+        screen.set_data_row(kRowFourth, nullptr, nullptr);
+    } else {
+        std::snprintf(text, sizeof(text), "%.1fs", last_time_s_);
+        screen.set_data_row(kRowThird, "Last", text);
+        if (last_pulse_count_ > 0) {
+            std::snprintf(text, sizeof(text), "+%d", last_pulse_count_);
+            screen.set_data_row(kRowFourth, "Pulses", text);
+        } else {
+            screen.set_data_row(kRowFourth, nullptr, nullptr);
+        }
+    }
+    screen.set_data_row(kRowFifth, nullptr, nullptr);
+}
+
 void DashboardUIController::render_grind_rows() {
+    if (!show_scale_data_) {
+        render_time_only_grind_rows();
+        return;
+    }
+
     DashboardScreen& screen = ui_manager_->dashboard_screen;
     GrindController* grind = ui_manager_->grind_controller;
     char text[24];
 
-    if (!show_scale_data_) {
-        screen.set_data_row(kRowWeight, nullptr, nullptr);
-        screen.set_data_row(kRowSecond, nullptr, nullptr);
+    if (taring_) {
+        screen.set_data_row(kRowWeight, "Weight", "TARE");
     } else {
-        if (taring_) {
-            screen.set_data_row(kRowWeight, "Weight", "TARE");
-        } else {
-            format_weight(text, sizeof(text), live_weight_);
-            screen.set_data_row(kRowWeight, "Weight", text);
-        }
-        std::snprintf(text, sizeof(text), "%.1fg/s", live_flow_);
-        screen.set_data_row(kRowSecond, "Flow", text);
+        format_weight(text, sizeof(text), live_weight_);
+        screen.set_data_row(kRowWeight, "Weight", text);
     }
+    std::snprintf(text, sizeof(text), "%.1fg/s", live_flow_);
+    screen.set_data_row(kRowSecond, "Flow", text);
 
     std::snprintf(text, sizeof(text), "%.1fs", session_elapsed_ms() / 1000.0f);
     screen.set_data_row(kRowThird, "Time", text);
@@ -409,6 +445,24 @@ void DashboardUIController::render_grind_rows() {
                        : session_mode_ == GrindMode::TIME ? grind->get_additional_pulse_count()
                                                           : grind->get_pulse_attempts();
     std::snprintf(text, sizeof(text), "%d", pulses);
+    screen.set_data_row(kRowFifth, "Pulses", text);
+}
+
+// Time-only mode: the motor time against the target ("3.2/5.0s"), the phase
+// and the extra pulses.
+void DashboardUIController::render_time_only_grind_rows() {
+    DashboardScreen& screen = ui_manager_->dashboard_screen;
+    GrindController* grind = ui_manager_->grind_controller;
+    char text[24];
+
+    screen.set_data_row(kRowWeight, nullptr, nullptr);
+    screen.set_data_row(kRowSecond, nullptr, nullptr);
+
+    const float target_s = grind ? grind->get_session_descriptor().target_time_ms / 1000.0f : 0.0f;
+    std::snprintf(text, sizeof(text), "%.1f/%.1fs", live_grind_time_ms_ / 1000.0f, target_s);
+    screen.set_data_row(kRowThird, "Time", text);
+    screen.set_data_row(kRowFourth, "Phase", phase_label(live_phase_));
+    std::snprintf(text, sizeof(text), "%d", grind ? grind->get_additional_pulse_count() : 0);
     screen.set_data_row(kRowFifth, "Pulses", text);
 }
 

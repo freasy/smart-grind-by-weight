@@ -219,10 +219,20 @@ void DashboardScreen::set_mode(GrindMode mode) {
 }
 
 void DashboardScreen::set_idle_controls_enabled(bool enabled) {
-    for (uint32_t i = 0; i < lv_obj_get_child_count(mode_switch_); ++i) {
-        set_enabled(lv_obj_get_child(mode_switch_, i), enabled);
+    if (mode_switch_available_) {
+        for (uint32_t i = 0; i < lv_obj_get_child_count(mode_switch_); ++i) {
+            set_enabled(lv_obj_get_child(mode_switch_, i), enabled);
+        }
     }
     set_enabled(settings_button_, enabled);
+}
+
+void DashboardScreen::set_mode_switch_available(bool available) {
+    mode_switch_available_ = available;
+    if (!available) {
+        set_mode(GrindMode::TIME);
+        style_as_unavailable(mode_switch_);  // greyed like the other load-cell features
+    }
 }
 
 int32_t DashboardScreen::left_column_center_x() const {

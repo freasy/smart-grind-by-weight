@@ -105,6 +105,8 @@ Greyed means `LV_STATE_DISABLED` plus a short secondary line "needs a load cell"
 - **Timeout screen:** the message without a weight.
 
 ### 3.5 Guition landscape dashboard (#7, D4)
+> M5 done (feature/time-only-dashboard), as below except: the Mode row is hidden in time-only mode (user decision, 2026-12-01); the idle rows are "Last" (motor time) and "Pulses" (when there were extra pulses), the grind Time row reads "3.2/5.0s".
+
 #7 is fullstack's work: plan approved, code not merged yet, three columns of about 250/300/250 px. Time-only changes:
 - **Middle column:** the Profiles/Graph switcher button and the graph are removed; it shows the profile list only.
 - **Left column:** the W|T switch is greyed on T (D3); GRIND/STOP and OK + PULSE stay.

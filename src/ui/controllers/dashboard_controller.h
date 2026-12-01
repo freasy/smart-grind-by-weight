@@ -43,6 +43,8 @@ private:
     void refresh_idle_view(bool force);
     void render_idle_rows();
     void render_grind_rows();
+    void render_time_only_idle_rows();
+    void render_time_only_grind_rows();
     void record_last_result(float final_weight, uint32_t motor_time_ms);
     uint32_t session_elapsed_ms() const;
 
@@ -55,8 +57,9 @@ private:
     static DashboardUIController* instance_;
 
     UIManager* ui_manager_;
-    // Weight data (graph, scale and weight rows). A grinder without a load
-    // cell (time-only mode) turns it off; everything else stays the same.
+    // Weight data (graph, scale and weight rows), off in time-only mode (no
+    // load cell): then the middle column is the profile list only, W|T stays
+    // on Time and the right column shows the grind time instead of weights.
     bool show_scale_data_ = true;
 
     // Grind session shown in the live data rows
@@ -66,6 +69,7 @@ private:
     GrindMode session_mode_ = GrindMode::WEIGHT;
     float live_weight_ = 0.0f;
     float live_flow_ = 0.0f;
+    uint32_t live_grind_time_ms_ = 0;  // motor time of a time grind (GrindEventData::grind_time_ms)
     GrindPhase live_phase_ = GrindPhase::IDLE;
     bool taring_ = false;
 
@@ -75,6 +79,7 @@ private:
     float last_weight_ = 0.0f;
     float last_target_weight_ = 0.0f;
     float last_time_s_ = 0.0f;
+    int last_pulse_count_ = 0;         // extra pulses after a time grind
 
     // Profile names the list rows were built from (rebuilt only when they change)
     int listed_count_ = -1;

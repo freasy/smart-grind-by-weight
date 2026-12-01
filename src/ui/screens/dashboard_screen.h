@@ -45,6 +45,8 @@ public:
     void set_mode(GrindMode mode);
     // Dims the controls that only work on the idle dashboard (mode switch, Settings).
     void set_idle_controls_enabled(bool enabled);
+    // false: the mode switch stays greyed on Time for good (time-only mode, no load cell).
+    void set_mode_switch_available(bool available);
     // Horizontal centre of the left column relative to the screen centre.
     int32_t left_column_center_x() const;
 
@@ -85,6 +87,7 @@ private:
     lv_obj_t* settings_button_ = nullptr;
     MiddleTab middle_tab_ = MiddleTab::PROFILES;
     bool show_graph_ = true;
+    bool mode_switch_available_ = true;
     bool visible_ = false;
 };
 

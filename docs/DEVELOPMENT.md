@@ -181,13 +181,34 @@ python3 tools/grinder.py info --device GrindByWeight-5in
 |---|---|---|
 | HX711 SCK | 17 | Header P4 |
 | HX711 DOUT | 18 | Header P4 (input with pull-down) |
-| Motor relay/SSR | 10 | SD slot CS, only reachable with a micro-SD breakout adapter |
+| Motor PWM (DFRobot DRI0042) | 12 | SD slot CLK (microSD contact 5), micro-SD breakout adapter |
+| Motor IN1 | 11 | SD slot CMD (contact 3) |
+| Motor IN2 | 13 | SD slot DAT0 (contact 7) |
 
-Only GPIO17 and GPIO18 are free on a header, so the third signal has to come from the SD slot. Before wiring anything:
+Only GPIO17 and GPIO18 are free on a header, so the motor signals come from the SD slot (GPIO19/20 on the UART1 header are the touch I2C bus). Pulls measured at boot (internal pulls off): **GPIO10, 11, 13 and 18 have external pull-ups, GPIO12 and 17 none.** The motor PWM is therefore on GPIO12: the DRI0042 pulls its PWM input low, so the motor cannot run while the board boots, resets or is flashed; IN1/IN2 sit high/high (driver idle) until the firmware sets them low (brake). Before wiring anything:
 - Check whether GPIO18 is also the GT911 INT line on your board revision. If it is, the HX711 DOUT needs another pin.
 - GPIO17/18 also reach the on-board audio amp inputs (harmless without a speaker); using GPIO10 rules out the SD card.
-- Power the HX711 from the P4 3V3 pin. The motor output is 3.3 V logic and needs a relay/SSR that triggers at 3.3 V.
+- Power the HX711 from the P4 3V3 pin. The motor signals are 3.3 V logic; the DRI0042 accepts 3.3 V (high ≥ 2.0 V). Wire IN2 even though it stays low (forward only), so reverse stays possible later.
+- The DRI0042's MOSFET body diodes carry the motor's turn-off current, so no extra flyback diode is needed (inferred; DFRobot does not say).
 - GPIO18 is the **motor relay pin on the Waveshare**. It is only an input in the Guition build, so a Guition image uploaded to the grinder by mistake cannot switch the motor on.
+
+### Motor Drive (Soft Start)
+
+The motor pin is an LEDC PWM output on every board (`Grinder`, `src/hardware/grinder.cpp`). Every start (grind, correction pulse, time-mode PULSE, Motor Test, Tune Pulses) ramps the duty from `HW_MOTOR_SOFT_START_DUTY_PERCENT` to 100 % over `HW_MOTOR_SOFT_START_MS` (a periodic `esp_timer` raises the duty one count per step; PWM at `HW_MOTOR_PWM_FREQ_HZ`), then the output stays high. With an H-bridge (`HW_MOTOR_IN1_PIN`/`IN2_PIN`) a start sets IN1 high and IN2 low, and STOP sets both low (brake) and the duty to 0 at once. A pulse ends on a one-shot `esp_timer`. The stored Tune Pulses latency resets when `HW_MOTOR_DRIVE_ID` changes (the braking stop changes the motor's response); `HW_MOTOR_LATENCY_TO_COAST_RATIO` is the board's coast ratio.
+
+| Setting (`src/config/hardware.h`, board header may override) | Waveshare | Guition (K6 station) |
+|---|---|---|
+| `HW_MOTOR_SOFT_START_MS` | 0 (plain on/off for relays and SSRs) | 300 |
+| `HW_MOTOR_SOFT_START_DUTY_PERCENT` | 40 | 40 |
+| `HW_MOTOR_PWM_FREQ_HZ` | 10000 | 10000 (DRI0042: maximum not published, 200 ns minimum pulse) |
+| `HW_MOTOR_IN1_PIN` / `HW_MOTOR_IN2_PIN` | -1 / -1 (no H-bridge) | 11 / 13 |
+| `HW_MOTOR_DRIVE_ID` | 0 (on/off switch) | 1 (H-bridge, soft start, brake) |
+| `HW_MOTOR_LATENCY_TO_COAST_RATIO` | 1.0 | 1.0 (tune on the real motor) |
+| `HW_MOTOR_SOFT_START_PULSES` | 1 | 1 (0 = pulses start at full duty, to try once the motor is there) |
+
+Why 40 %: the supply mainly delivers current while the output is on, roughly duty² × stall current at standstill (PG42-775: ~14 A stalled, so ~2.2 A at 40 %, ~5 A at 60 %, below the 6.5 A of the LRS-150-24). The ramp must end before `HW_GRINDER_SETTLING_TIME_MS` (checked at compile time). Ramp time and start duty still need tuning on the real motor, with the current measured.
+
+**Scope check without a motor:** build the real env with the motor on header P4, `PLATFORMIO_BUILD_FLAGS="-DHW_MOTOR_RELAY_PIN=17" pio run -e guition-jc8048w550 -t upload`, switch the grinder to time-only mode (so the HX711 driver leaves GPIO17 alone) and probe GPIO17 during a time grind, STOP, PULSE and the Motor Test (IN1/IN2 stay on the SD slot). The boot log line `[MOTOR] GPIO 17, PWM 10000 Hz: soft start 40% -> 100% in 299 ms` confirms the settings. The mock envs never drive the motor pins.
 
 ### Known Limits
 

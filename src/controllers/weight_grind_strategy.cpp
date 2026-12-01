@@ -84,6 +84,10 @@ void WeightGrindStrategy::run_predictive_phase(GrindController& controller,
         return;
     }
 
+    if (stop_if_no_flow(controller, loop_data)) {
+        return;
+    }
+
     if (!controller.flow_start_confirmed) {
         const uint32_t flow_detection_window_ms = 500;
         float current_flow_rate = controller.weight_sensor->get_flow_rate(flow_detection_window_ms);
@@ -118,6 +122,31 @@ void WeightGrindStrategy::run_predictive_phase(GrindController& controller,
     }
 }
 
+bool WeightGrindStrategy::stop_if_no_flow(GrindController& controller,
+                                          const GrindLoopData& loop_data) const {
+    if (controller.predictive_flow_seen_) {
+        return false;
+    }
+    if (loop_data.current_weight - controller.predictive_start_weight_ >= GRIND_NO_FLOW_MIN_GAIN_G) {
+        controller.predictive_flow_seen_ = true;
+        return false;
+    }
+    if (loop_data.now - controller.phase_start_time < GRIND_NO_FLOW_TIMEOUT_MS) {
+        return false;
+    }
+
+    // The motor runs but nothing reaches the cup: jammed, or the power supply cuts out.
+    controller.grinder->stop();
+    controller.timeout_phase = GrindPhase::PREDICTIVE;
+    controller.last_session_result_ = GrindController::GrindSessionResult::ERROR;
+    controller.queue_log_message("--- NO FLOW: %.2fg gained in %lums, motor stopped ---\n",
+                                 loop_data.current_weight - controller.predictive_start_weight_,
+                                 (unsigned long)(loop_data.now - controller.phase_start_time));
+    controller.set_error_message("Err: no flow");
+    controller.switch_phase(GrindPhase::TIMEOUT, loop_data);
+    return true;
+}
+
 void WeightGrindStrategy::run_pulse_decision_phase(GrindController& controller,
                                                    const GrindLoopData& loop_data) const {
     if (!controller.weight_sensor) {
@@ -147,7 +176,7 @@ void WeightGrindStrategy::run_pulse_decision_phase(GrindController& controller,
     controller.pulse_history[controller.pulse_attempts].duration_ms = controller.current_pulse_duration_ms;
 
     controller.switch_phase(GrindPhase::PULSE_EXECUTE, loop_data);
-    controller.grinder->start_pulse_rmt(static_cast<uint32_t>(controller.current_pulse_duration_ms));
+    controller.grinder->start_pulse(static_cast<uint32_t>(controller.current_pulse_duration_ms));
 
     controller.pulse_attempts++;
 }

@@ -348,6 +348,11 @@ In time-only mode:
 
 If the load cell is set to installed but none answers at start, the grinder offers to switch to time-only mode (**SWITCH** restarts, **KEEP** leaves the setting as it is). It never switches on its own.
 
+### Motor Protection
+- **No flow** (weight mode): if the cup gains less than 0.3 g within 5 s after the main grind starts, the grinder stops the motor and shows **"Err: no flow"**. The motor is jammed, or the power supply cuts out. Check both before you grind again.
+- **Interrupted grind:** if the grinder restarts during a grind (for example because the power supply cut out when the motor started), it shows **INTERRUPTED** at the next start. Tap **OK** to close it.
+- **Soft start** (builds for a DC gear motor on an H-bridge motor driver, such as the 5" board with a DFRobot DRI0042): every motor start ramps up within about 0.3 s, so the start current stays within the power supply. Builds for grinders switched by a relay or SSR switch the motor fully on at once, as before. With the soft start, run **Tune Pulses** again after changing the motor.
+
 ### Basic Operation
 These steps describe the default grind-by-weight workflow:
 1. Swipe to the profile you want on the main screen
@@ -607,6 +612,7 @@ The latency value is automatically calibrated via **Auto-Tune Motor Response** (
 - Conservative approach: undershoots target, then corrects with bounded pulses
 - Mechanical instability detection with hysteresis and persistence
 - Grind timeout protection (60 s in weight mode, target + 15 s in time mode) with user acknowledgment requirement
+- Stall guard (weight mode stops after 5 s without coffee reaching the cup) and a notice after a restart during a grind
 
 ---
 

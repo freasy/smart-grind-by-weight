@@ -40,7 +40,13 @@ enum class GrinderPurgeMode {
 
 // Undershoot strategy - determine when to stop grinding during the predictive phase
 #define GRIND_UNDERSHOOT_TARGET_G 1.0f                                    // Default conservative undershoot target
-#define GRIND_LATENCY_TO_COAST_RATIO 1.0f                                 // Ratio of expected coast time to measured latency (e.g., 0.8 = 80%)
+#define GRIND_LATENCY_TO_COAST_RATIO HW_MOTOR_LATENCY_TO_COAST_RATIO      // Ratio of expected coast time to measured latency (board setting, hardware.h)
+
+// Stall guard (weight mode): if the cup gains less than GRIND_NO_FLOW_MIN_GAIN_G within
+// GRIND_NO_FLOW_TIMEOUT_MS of the predictive start, the motor is stopped ("Err: no flow"):
+// it is jammed, or the power supply cuts out. Gain, not flow rate, so slow grinders pass.
+#define GRIND_NO_FLOW_TIMEOUT_MS 5000
+#define GRIND_NO_FLOW_MIN_GAIN_G 0.3f
 
 // Prime phase behavior
 #define GRIND_PRIME_TARGET_WEIGHT_G 1.0f                                   // Amount of coffee delivered during chute priming

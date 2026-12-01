@@ -5,6 +5,7 @@
 #include "../system/diagnostics_controller.h"
 #include "../system/statistics_manager.h"
 #include <Arduino.h>
+#include <esp_system.h>
 #include <cstdarg>
 #include <cstring>
 #include <cmath>
@@ -108,6 +109,29 @@ void GrindController::init(WeightSensor* lc, Grinder* gr, Preferences* prefs) {
 
     // Load motor response latency from preferences
     load_motor_latency();
+
+    // A grind that was still running when the grinder restarted
+    if (preferences && preferences->getBool(PREF_KEY_GRIND_RUNNING, false)) {
+        interrupted_grind_at_boot_ = true;
+        grind_running_flag_ = true;
+        LOG_BLE("[GRIND] The last grind was interrupted by a restart (reset reason %d)\n",
+                static_cast<int>(esp_reset_reason()));
+        set_grind_running_flag(false);
+    }
+}
+
+void GrindController::set_grind_running_flag(bool running) {
+    if (!preferences || grind_running_flag_ == running) {
+        return;  // one NVS write at grind start and one at its end
+    }
+    grind_running_flag_ = running;
+    preferences->putBool(PREF_KEY_GRIND_RUNNING, running);
+}
+
+bool GrindController::take_interrupted_grind_notice() {
+    const bool interrupted = interrupted_grind_at_boot_;
+    interrupted_grind_at_boot_ = false;
+    return interrupted;
 }
 
 void GrindController::start_grind(float target, uint32_t time_ms, GrindMode grind_mode) {
@@ -202,7 +226,9 @@ void GrindController::start_grind(float target, uint32_t time_ms, GrindMode grin
     } else {
         active_strategy = nullptr;
     }
-    
+
+    set_grind_running_flag(true);
+
     // Start with INITIALIZING phase - this emits immediate UI event
     // Create minimal loop_data for initial phase transition
     GrindLoopData loop_data = {};
@@ -719,6 +745,13 @@ void GrindController::switch_phase(GrindPhase new_phase, const GrindLoopData& lo
     phase = new_phase;
     control_loop_paused_ = (phase == GrindPhase::PURGE_CONFIRM);
     phase_start_time = now;
+
+    if (new_phase == GrindPhase::PREDICTIVE) {
+        predictive_start_weight_ = (weight_sensor && load_cell_installed_) ? weight_sensor->get_weight_low_latency() : 0.0f;
+        predictive_flow_seen_ = false;
+    } else if (new_phase == GrindPhase::COMPLETED || new_phase == GrindPhase::TIMEOUT || new_phase == GrindPhase::IDLE) {
+        set_grind_running_flag(false);  // the grind ended without a restart
+    }
     
     // Reset loop counter for new phase
     current_phase_loop_count = 0;
@@ -757,7 +790,6 @@ void GrindController::switch_phase(GrindPhase new_phase, const GrindLoopData& lo
         }
     }
     
-    // pulse_start_time no longer needed for RMT-based pulses
     
     // Side effects of the terminal phases; the UI event itself is built by make_phase_event()
     if (new_phase == GrindPhase::COMPLETED) {
@@ -1232,13 +1264,15 @@ void GrindController::start_additional_pulse() {
     LOG_BLE("[%lums CONTROLLER] Starting additional pulse #%d (%lums) - timeout timer reset\n",
             millis(), additional_pulse_count, (unsigned long)pulse_duration_ms);
 
+    // Start the pulse before entering the pulse phase: this runs on the UI task, and
+    // the grind task polls is_pulse_complete() in that phase. In the other order it
+    // could poll before the pulse exists and report it complete at once.
+    grinder->start_pulse(pulse_duration_ms);
+
     // Transition to additional pulse phase (without loop_data since this is a manual action)
     GrindLoopData empty_loop_data = {};
     empty_loop_data.now = millis();
     switch_phase(GrindPhase::TIME_ADDITIONAL_PULSE, empty_loop_data);
-
-    // Start the pulse
-    grinder->start_pulse_rmt(pulse_duration_ms);
     
     // Notify mock driver for weight simulation (if mock is active)
 #if defined(DEBUG_ENABLE_LOADCELL_MOCK) && (DEBUG_ENABLE_LOADCELL_MOCK != 0)
@@ -1261,6 +1295,18 @@ void GrindController::load_motor_latency() {
         motor_response_latency_ms = GRIND_MOTOR_RESPONSE_LATENCY_DEFAULT_MS;
         LOG_BLE("Motor latency: Using default %.1fms (no preferences)\n", motor_response_latency_ms);
         return;
+    }
+
+    // A different motor drive (soft start, braking stop) responds differently: the
+    // latency Tune Pulses measured with the old one no longer applies.
+    const int stored_drive = preferences->isKey(PREF_KEY_MOTOR_DRIVE_ID) ? preferences->getInt(PREF_KEY_MOTOR_DRIVE_ID, 0) : 0;
+    if (stored_drive != HW_MOTOR_DRIVE_ID) {
+        if (preferences->isKey("motor_lat_ms")) {
+            preferences->remove("motor_lat_ms");
+        }
+        preferences->putInt(PREF_KEY_MOTOR_DRIVE_ID, HW_MOTOR_DRIVE_ID);
+        LOG_BLE("Motor latency: motor drive changed (%d -> %d), stored latency reset - run Tune Pulses\n",
+                stored_drive, HW_MOTOR_DRIVE_ID);
     }
 
     motor_response_latency_ms = preferences->getFloat("motor_lat_ms", GRIND_MOTOR_RESPONSE_LATENCY_DEFAULT_MS);

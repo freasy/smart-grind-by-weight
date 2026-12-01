@@ -19,7 +19,7 @@ enum class AutoTunePhase {
 // Internal execution sub-phases (matches GrindController pattern)
 enum class AutoTuneSubPhase {
     IDLE,
-    PULSE_EXECUTE,          // Executing pulse via RMT
+    PULSE_EXECUTE,          // Executing a motor pulse
     MOTOR_SETTLING,         // Waiting for motor vibrations to settle
     COLLECTION_DELAY,       // Allow grounds to collect in cup
     SCALE_SETTLING,         // Waiting for scale to settle

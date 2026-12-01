@@ -164,6 +164,10 @@ private:
     // Once per boot: if the load cell is set to installed but no HX711 answers,
     // offer to switch to time-only mode (never switches on its own).
     void check_missing_load_cell();
+    // Once per boot: tell the user when the grinder restarted during the last grind
+    // (e.g. the power supply cut out at motor start).
+    void check_interrupted_grind();
+    bool interrupted_grind_check_done_ = false;
     bool load_cell_check_done_ = false;
     
     // State-specific update methods

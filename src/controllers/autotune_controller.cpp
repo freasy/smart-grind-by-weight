@@ -484,7 +484,7 @@ void AutoTuneController::start_pulse(float pulse_duration_ms) {
 
     active_pulse_ms = pulse_duration_ms;
 
-    grinder->start_pulse_rmt(static_cast<uint32_t>(pulse_duration_ms));
+    grinder->start_pulse(static_cast<uint32_t>(pulse_duration_ms));
 
     // Notify mock driver for weight simulation
 #if defined(DEBUG_ENABLE_LOADCELL_MOCK) && (DEBUG_ENABLE_LOADCELL_MOCK != 0)

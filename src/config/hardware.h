@@ -46,6 +46,59 @@
 #define HW_GRINDER_SETTLING_TIME_MS 500                                        // Startup transient immunity (tune based on mechanical rigidity, 0 to disable)
 
 //------------------------------------------------------------------------------
+// MOTOR DRIVE (LEDC PWM on HW_MOTOR_RELAY_PIN)
+//------------------------------------------------------------------------------
+// HW_MOTOR_RELAY_PIN switches the motor: a relay/SSR input, or the PWM input of an
+// H-bridge. With an H-bridge (e.g. DFRobot DRI0042) HW_MOTOR_IN1_PIN/IN2_PIN select
+// the direction: IN1 high + IN2 low = forward, both low = brake (the stop).
+// -1 = no H-bridge (the motor pin alone switches the motor).
+#ifndef HW_MOTOR_IN1_PIN
+#define HW_MOTOR_IN1_PIN -1                                                    // H-bridge IN1 (-1 = none)
+#endif
+#ifndef HW_MOTOR_IN2_PIN
+#define HW_MOTOR_IN2_PIN -1                                                    // H-bridge IN2 (-1 = none)
+#endif
+
+// Identifies the motor drive. The stored Tune Pulses latency is reset to the
+// default when it changes, because a new drive (soft start, braking stop) changes
+// the motor's response.
+#ifndef HW_MOTOR_DRIVE_ID
+#define HW_MOTOR_DRIVE_ID 0                                                    // 0 = on/off switch (relay, SSR)
+#endif
+
+// Coast after the motor stops, relative to the measured start latency (weight
+// mode predicts when to stop with it). A braking H-bridge stops the burrs faster.
+#ifndef HW_MOTOR_LATENCY_TO_COAST_RATIO
+#define HW_MOTOR_LATENCY_TO_COAST_RATIO 1.0f
+#endif
+
+// Soft start for a DC gear motor: every start ramps the duty from
+// HW_MOTOR_SOFT_START_DUTY_PERCENT to 100 % over HW_MOTOR_SOFT_START_MS, which
+// keeps the start current within the power supply. 0 = switch fully on at once,
+// as before (relays and SSRs must never get PWM). Stop is always immediate.
+#ifndef HW_MOTOR_SOFT_START_MS
+#define HW_MOTOR_SOFT_START_MS 0                                               // Ramp time; 0 = no soft start (relay/SSR)
+#endif
+#ifndef HW_MOTOR_SOFT_START_DUTY_PERCENT
+#define HW_MOTOR_SOFT_START_DUTY_PERCENT 40                                    // Duty the ramp starts from
+#endif
+#ifndef HW_MOTOR_SOFT_START_PULSES
+#define HW_MOTOR_SOFT_START_PULSES 1                                           // 0 = pulses (corrections, PULSE, motor test, autotune) start at full duty
+#endif
+#ifndef HW_MOTOR_PWM_FREQ_HZ
+#define HW_MOTOR_PWM_FREQ_HZ 10000                                             // PWM frequency during the ramp
+#endif
+#define HW_MOTOR_PWM_RESOLUTION_BITS 10                                        // Duty resolution
+#define HW_MOTOR_LEDC_CHANNEL 7                                                // Fixed LEDC channel; automatic channels (backlight) start at 0
+
+#if HW_MOTOR_SOFT_START_DUTY_PERCENT < 1 || HW_MOTOR_SOFT_START_DUTY_PERCENT > 99
+#error "HW_MOTOR_SOFT_START_DUTY_PERCENT must be 1-99"
+#endif
+#if HW_MOTOR_SOFT_START_MS >= HW_GRINDER_SETTLING_TIME_MS
+#error "The motor ramp must end before HW_GRINDER_SETTLING_TIME_MS, or the stop decision sees the ramp"
+#endif
+
+//------------------------------------------------------------------------------
 // LOAD CELL ADC SPECIFICATIONS
 //------------------------------------------------------------------------------
 // Sample rate configuration

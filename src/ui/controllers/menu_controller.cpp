@@ -652,7 +652,7 @@ void MenuUIController::run_motor_test() {
     if (!grinder) return;
 
     ui_manager_->set_motor_test_running(true);
-    grinder->start_pulse_rmt(1000);
+    grinder->start_pulse(1000);
 
     // Update statistics for motor test (1000ms = 1 second)
     statistics_manager.update_motor_test(1000);

@@ -26,6 +26,8 @@ private:
     float get_clamped_pulse_flow_rate(const GrindController& controller) const;
     float calculate_pulse_duration_ms(const GrindController& controller, float error_grams) const;
     void run_predictive_phase(GrindController& controller, const GrindLoopData& loop_data) const;
+    // Stall guard: stops the grind when the cup gains too little after the motor started
+    bool stop_if_no_flow(GrindController& controller, const GrindLoopData& loop_data) const;
     void run_pulse_decision_phase(GrindController& controller, const GrindLoopData& loop_data) const;
     void run_pulse_execute_phase(GrindController& controller, const GrindLoopData& loop_data) const;
     void run_pulse_settling_phase(GrindController& controller, const GrindLoopData& loop_data) const;

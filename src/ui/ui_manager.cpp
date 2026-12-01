@@ -149,6 +149,7 @@ void UIManager::update() {
     }
 
     check_missing_load_cell();
+    check_interrupted_grind();
 
     bool ota_cycle_consumed = false;
     if (ota_data_export_controller_) {
@@ -488,6 +489,29 @@ void UIManager::check_missing_load_cell() {
             esp_restart();
         },
         "KEEP");
+}
+
+void UIManager::check_interrupted_grind() {
+    if (interrupted_grind_check_done_ || !grind_controller || !state_machine) {
+        return;
+    }
+    // Wait for the ready screen (the load cell boot check may show its dialog first).
+    if (!state_machine->is_state(UIState::READY)) {
+        return;
+    }
+    interrupted_grind_check_done_ = true;
+    if (!grind_controller->take_interrupted_grind_notice()) {
+        return;
+    }
+    show_confirmation(
+        "INTERRUPTED",
+        "The grinder restarted during the last grind.\n\n"
+        "If this happens when the motor starts, the power supply may be cutting out: "
+        "check the motor and the supply.",
+        "OK",
+        lv_color_hex(THEME_COLOR_WARNING),
+        nullptr,
+        nullptr);
 }
 
 void UIManager::update_auto_actions() {

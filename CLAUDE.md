@@ -49,6 +49,13 @@ python3 tools/grinder.py analyze
 - **Resync**: a state event that cannot be queued, or a gap in the state-event numbers, makes the UI rebuild its state from the controller's current phase (`make_phase_event`), once per loss, logged as `Resync to phase`; a resync to IDLE is ignored once the UI has left the grind screens (`StateMachine::is_grind_flow()`)
 - Stress-test flags (debug builds only): `DEBUG_UI_STALL_MS` (slows every UI cycle), `DEBUG_UI_DROP_STATE_EVENT_EVERY` (treats every Nth state event as lost)
 
+**Motor drive** (`Grinder`, plan: docs/superpowers/plans/2026-12-01-motor-soft-start.md):
+- The motor pin is an LEDC PWM output on both boards; every start ramps the duty from `HW_MOTOR_SOFT_START_DUTY_PERCENT` (40) to 100 % over `HW_MOTOR_SOFT_START_MS` (software ramp: periodic `esp_timer`, one duty count per step, `HW_MOTOR_PWM_FREQ_HZ` 10 kHz), then stays high. Waveshare: 0 ms = plain on/off on its relay pin (relays/SSRs must never get PWM); Guition (K6 station, PG42-775 on a DFRobot DRI0042 H-bridge): 300 ms. `HW_MOTOR_SOFT_START_PULSES 0` makes pulses start at full duty
+- H-bridge (`HW_MOTOR_IN1_PIN`/`IN2_PIN`, Guition PWM 12, IN1 11, IN2 13 on the SD slot): start = IN1 high, IN2 low; stop = both low (brake) + duty 0. Duty and bridge change only under `motor_lock_`, so a late ramp step cannot restart a stopped motor. `start_pulse()` ends on a one-shot `esp_timer` (`is_pulse_complete()` reads its flag, no pin read)
+- A change of `HW_MOTOR_DRIVE_ID` resets the stored Tune Pulses latency (pref `motor_drv`); `HW_MOTOR_LATENCY_TO_COAST_RATIO` is the board's coast ratio (braking stop). Re-run Tune Pulses after a motor change
+- **Stall guard** (weight mode): less than `GRIND_NO_FLOW_MIN_GAIN_G` (0.3 g) gained within `GRIND_NO_FLOW_TIMEOUT_MS` (5 s) of the PREDICTIVE start stops the motor with "Err: no flow" (TIMEOUT)
+- **Interrupted grind:** pref `grind_running` (namespace `grinder`) is true from `start_grind` until COMPLETED/TIMEOUT/IDLE (one NVS write each); if it is set at boot, `UIManager::check_interrupted_grind()` shows an "INTERRUPTED" notice once (one-button confirm: `cancel_text` nullptr)
+
 **Grind Phases:**
 - Standard phases: IDLE, INITIALIZING, SETUP, TARING, TARE_CONFIRM, PRIME, PRIME_SETTLING, PREDICTIVE, PULSE_DECISION, PULSE_EXECUTE, PULSE_SETTLING, FINAL_SETTLING, TIME_GRINDING, COMPLETED, TIMEOUT
 - `TIME_ADDITIONAL_PULSE` - Dedicated phase for post-completion additional grinding pulses in time mode
@@ -64,7 +71,7 @@ python3 tools/grinder.py analyze
 - **Logging disabled** during PURGE_CONFIRM phase to avoid capturing data while paused
 - **Preferences**: `chute_mode` (int: 0=Prime, 1=Purge, default=1), `chute_amount_g` (float: 0.1-5.0, default=1.0)
 
-**Time Mode Pulses:** Split-button completion screen (OK + PULSE), `TIME_ADDITIONAL_PULSE` phase, 100ms duration
+**Time Mode Pulses:** Split-button completion screen (OK + PULSE), `TIME_ADDITIONAL_PULSE` phase, 100ms duration. `start_additional_pulse()` (UI task) starts the motor pulse before switching to that phase, so the grind task never polls a pulse that has not started
 
 **Grind Settings:** Configurable through Menu → Grind Settings page
 - **Mode Selection**: Radio buttons for Weight/Time mode selection

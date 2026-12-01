@@ -100,7 +100,22 @@
 //------------------------------------------------------------------------------
 // GPIO17/18 are on header P4. GPIO18 is the Waveshare motor relay pin, so it is
 // only ever an input here: a Guition image flashed onto the grinder by mistake
-// cannot switch the motor on. GPIO10 (SD card CS) needs a micro-SD breakout.
+// cannot switch the motor on.
 #define HW_LOADCELL_SCK_PIN 17                                                 // HX711 serial clock (provisional)
-#define HW_LOADCELL_DOUT_PIN 18                                                // HX711 data output (provisional, may be GT911 INT)
-#define HW_MOTOR_RELAY_PIN 10                                                  // Grinder motor relay/SSR (provisional)
+#define HW_LOADCELL_DOUT_PIN 18                                                // HX711 data output (provisional; has an external pull-up, may be GT911 INT)
+
+// K6 station motor: Aslong PG42-775 (~14 A at start) on a DFRobot DRI0042 H-bridge,
+// 6.5 A supply. The three signals use the micro-SD slot (breakout adapter). Measured
+// at boot: GPIO11/13 have external pull-ups (IN1/IN2 high/high = driver idle during
+// reset), GPIO12 has none and the DRI0042 pulls its PWM input low, so the motor
+// cannot run while the board boots, resets or is flashed.
+#ifndef HW_MOTOR_RELAY_PIN
+#define HW_MOTOR_RELAY_PIN 12                                                  // DRI0042 PWM (SD CLK, microSD contact 5)
+#endif
+#define HW_MOTOR_IN1_PIN 11                                                    // DRI0042 IN1 (SD CMD, contact 3)
+#define HW_MOTOR_IN2_PIN 13                                                    // DRI0042 IN2 (SD DAT0, contact 7); low = forward only, reverse unused
+#define HW_MOTOR_DRIVE_ID 1                                                    // H-bridge, soft start, braking stop
+#define HW_MOTOR_LATENCY_TO_COAST_RATIO 1.0f                                   // Braking stop: tune on the real motor (likely < 1)
+#ifndef HW_MOTOR_SOFT_START_MS
+#define HW_MOTOR_SOFT_START_MS 300                                             // Ramp 40 % -> 100 % duty
+#endif

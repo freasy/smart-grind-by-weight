@@ -124,6 +124,8 @@ private:
 
     // Flow detection confirmation variables
     bool flow_start_confirmed;
+    float predictive_start_weight_ = 0.0f;  // stall guard: cup weight when the predictive phase started
+    bool predictive_flow_seen_ = false;     // stall guard: the cup gained GRIND_NO_FLOW_MIN_GAIN_G
     // Dynamic pulse algorithm variables
     volatile float pulse_flow_rate;    // Thread-safe for Core 0 access
     
@@ -197,6 +199,13 @@ private:
 
     // Grind freshness tracking
     bool grinder_purged_since_boot;      // Tracks if grinder has been used since boot (RAM only)
+
+    // Interrupted-grind detection: PREF_KEY_GRIND_RUNNING is true from grind start
+    // until the grind ends, so a restart in between (power supply cut-out, crash)
+    // is noticed at the next boot.
+    bool grind_running_flag_ = false;    // cached value of PREF_KEY_GRIND_RUNNING
+    bool interrupted_grind_at_boot_ = false;
+    void set_grind_running_flag(bool running);
     uint64_t last_purge_runtime_ms;      // Runtime when last grind completed (persisted)
 
 public:
@@ -252,6 +261,10 @@ public:
     static constexpr const char* PREF_KEY_GRINDER_AMOUNT_G = "grinder_amount_g";
     static constexpr const char* PREF_KEY_GRIND_FRESHNESS_HOURS = "freshness_hrs";
     static constexpr const char* PREF_KEY_LAST_GRIND_RUNTIME = "last_grind_ms";
+    static constexpr const char* PREF_KEY_GRIND_RUNNING = "grind_running";
+    static constexpr const char* PREF_KEY_MOTOR_DRIVE_ID = "motor_drv";  // HW_MOTOR_DRIVE_ID the stored latency belongs to
+    // True once after a boot that followed a restart during a grind; the UI shows a notice
+    bool take_interrupted_grind_notice();
     GrindMode get_mode() const { return mode; }
     const GrindSessionDescriptor& get_session_descriptor() const { return session_descriptor; }
     

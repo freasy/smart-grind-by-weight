@@ -10,8 +10,9 @@
 // at 10 frames per second, so each frame redraws a few small areas: a full-screen
 // frame is slow on the Guition (HW_DISPLAY_SLOW_FULL_REDRAW).
 //
-// A touch on it is swallowed: it hides the screensaver and the rest of that
-// touch reaches nothing, so it cannot press a button underneath.
+// The waking touch is swallowed: every hide() makes LVGL ignore a touch in
+// progress until its release, so it cannot press a button underneath, also when
+// ScreenTimeoutController hides the screensaver before LVGL has read the press.
 class Screensaver {
 public:
     void show();

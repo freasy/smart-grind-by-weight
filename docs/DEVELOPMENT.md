@@ -80,6 +80,15 @@ State events (phase changes, completion, timeout, stop) and progress samples rea
 
 Example (Guition mock): `PLATFORMIO_BUILD_FLAGS="-DDEBUG_UI_STALL_MS=300" pio run -e guition-jc8048w550-mock -t upload`
 
+### Screensaver
+
+After `USER_SCREENSAVER_TIMEOUT_MS` (2 min, `src/config/user.h`) without touch or weight change on the ready screen, a menu or the value editor, `ScreenTimeoutController` shows the `Screensaver` (`src/ui/screens/screensaver.*`): falling coffee grounds on LVGL's top layer, created on show and deleted on hide (`[HEAP]` log lines around both). Rules when changing it:
+- **The waking touch must never reach a widget.** Every `Screensaver::hide()` calls `lv_indev_wait_release()` on the pointer input: the controller sees a touch through the touch driver's timestamp, which can be one UI cycle before LVGL reads the press, so the overlay is not always there to take it.
+- **Idle only:** not during the grind flow, calibration, Tune Pulses, the Motor Test, an update, a dialog, a blocking overlay or the profile name keyboard (largest page; Waveshare internal RAM).
+- **Cheap frames:** 10 fps and small moving objects only, so each frame redraws a few small areas (a full frame takes ~150 ms on the Guition).
+
+Test builds can shorten the wait: `PLATFORMIO_BUILD_FLAGS="-DUSER_SCREENSAVER_TIMEOUT_MS=10000"`.
+
 ---
 
 ## 🧪 Experimental: Guition JC8048W550 Test Bench

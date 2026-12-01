@@ -16,6 +16,16 @@ constexpr int32_t kGroundSize = UI_PX(6);
 constexpr int32_t kFillPerGround = UI_PX(2);     // the cup fills a little with every ground
 constexpr int32_t kCatchDepth = UI_PX(8);        // a ground disappears this far below the rim
 
+// Ignore the rest of any touch in progress: LVGL drops presses until the next
+// release. Without a finger down the flag clears at the next (released) read.
+void swallow_current_touch() {
+    for (lv_indev_t* indev = lv_indev_get_next(nullptr); indev; indev = lv_indev_get_next(indev)) {
+        if (lv_indev_get_type(indev) == LV_INDEV_TYPE_POINTER) {
+            lv_indev_wait_release(indev);
+        }
+    }
+}
+
 // Signed random number in [min, max] (lv_rand works on unsigned values)
 int32_t random_between(int32_t min, int32_t max) {
     return min + static_cast<int32_t>(lv_rand(0, static_cast<uint32_t>(max - min)));
@@ -83,6 +93,10 @@ void Screensaver::hide(bool from_event) {
     if (!overlay_) {
         return;
     }
+    // Whatever closes the screensaver, a touch in progress is the waking touch.
+    // ScreenTimeoutController may see it (touch driver timestamp) before LVGL
+    // reads the press, so the overlay is not always there to take it.
+    swallow_current_touch();
     if (timer_) {
         lv_timer_delete(timer_);
         timer_ = nullptr;
@@ -153,12 +167,8 @@ void Screensaver::frame_cb(lv_timer_t* timer) {
 }
 
 void Screensaver::pressed_cb(lv_event_t* event) {
+    // The overlay took the press: hide() swallows the rest of the touch
     auto* self = static_cast<Screensaver*>(lv_event_get_user_data(event));
-    // Swallow the waking touch: the rest of it (release, click) reaches nothing
-    lv_indev_t* indev = lv_indev_active();
-    if (indev) {
-        lv_indev_wait_release(indev);
-    }
     if (self) {
         self->hide(true);
     }

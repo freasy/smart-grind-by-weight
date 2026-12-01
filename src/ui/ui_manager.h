@@ -146,13 +146,17 @@ public:
     // Opens the EDIT screen for one profile's weight or time target.
     void begin_profile_edit(int profile_index, GrindMode mode, UIState return_state);
 
-    void set_background_active(bool active);
+    // The screen background turns dark green while the Motor Test runs, as during a grind.
+    void set_motor_test_running(bool running);
+    // Debug option (DEBUG_ENABLE_GRINDER_BACKGROUND_INDICATOR): motor on/off from the grinder.
+    void set_motor_indicator(bool motor_on);
     void refresh_auto_action_settings();
     
 
 private:
     void create_ui();
     void update_auto_actions();
+    void update_screen_background();
     
     // State-specific update methods
 
@@ -165,4 +169,8 @@ private:
         uint32_t last_auto_start_ms = 0;
         uint32_t last_auto_return_ms = 0;
     } auto_actions_;
+
+    bool motor_test_running_ = false;
+    bool motor_indicator_on_ = false;
+    uint32_t screen_background_color_ = THEME_COLOR_BACKGROUND;
 };

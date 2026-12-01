@@ -613,7 +613,7 @@ void MenuUIController::run_motor_test() {
     auto* grinder = ui_manager_->get_hardware_manager()->get_grinder();
     if (!grinder) return;
 
-    ui_manager_->set_background_active(true);
+    ui_manager_->set_motor_test_running(true);
     grinder->start_pulse_rmt(1000);
 
     // Update statistics for motor test (1000ms = 1 second)
@@ -722,7 +722,7 @@ void MenuUIController::motor_timer_cb(lv_timer_t* timer) {
     }
 
     stop_motor_timer();
-    ui_manager_->set_background_active(false);
+    ui_manager_->set_motor_test_running(false);
     return_to_menu();
 }
 

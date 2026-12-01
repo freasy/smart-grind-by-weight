@@ -16,7 +16,7 @@
 
 // UI visual feedback
 #ifndef DEBUG_ENABLE_GRINDER_BACKGROUND_INDICATOR
-    #define DEBUG_ENABLE_GRINDER_BACKGROUND_INDICATOR 0                             // Default: disabled, override with build flag
+    #define DEBUG_ENABLE_GRINDER_BACKGROUND_INDICATOR 0                             // 1 = background turns dark yellow while the motor runs (debug); default off
 #endif
 
 // Core debug logging settings

@@ -57,8 +57,10 @@ The project has three build targets for the Waveshare board, plus two experiment
   - Testing with device installed in grinder without wasting beans or taxing the motor
 - **Hardware:** Can run on just the ESP32-S3 Waveshare board (without HX711 or grinder) OR with full hardware installed
 - **Features:**
-  - Simulated load cell readings (green background indicates mock HX711 driver is active)
-  - Mock grinder motor (visual indicator instead of relay activation)
+  - Simulated load cell readings
+  - Mock grinder motor (no relay activation)
+  - The grind time (from motor start) shows top left during a grind; it marks a mock build
+  - Optional debug flag `DEBUG_ENABLE_GRINDER_BACKGROUND_INDICATOR=1`: the background turns dark yellow while the motor runs (off by default)
   - Debug features enabled
 
 **Mock mode benefits:**
@@ -77,7 +79,7 @@ The firmware also runs on the **Guition JC8048W550** (ESP32-S3 N16R8, 5" 800x480
 
 | Env | Use |
 |---|---|
-| `guition-jc8048w550-mock` | Test bench: simulated load cell and motor (green background). **Use this one.** |
+| `guition-jc8048w550-mock` | Test bench: simulated load cell and motor (grind time shown top left). **Use this one.** |
 | `guition-jc8048w550` | Real-hardware build with the provisional pin map below. Builds and is safe to flash on the bare board, but nothing is wired yet. |
 
 Board selection is compile-time: the Guition envs set `-DHW_BOARD_GUITION_JC8048W550`, which makes `src/config/hardware.h` pull in `src/config/boards/guition_jc8048w550.h` and compiles `display_manager_rgb.cpp` + `rgb_panel_driver.cpp` / `touch_driver_gt911.cpp` instead of the Waveshare drivers. The Waveshare envs are unchanged.

@@ -407,6 +407,12 @@ void GrindingUIController::handle_grind_event(const GrindEventData& event_data) 
         return;
     }
 
+#if DEBUG_ENABLE_LOADCELL_MOCK
+    if (ui_manager_->status_indicator_controller_) {
+        ui_manager_->status_indicator_controller_->on_grind_event(event_data);  // grind time marker
+    }
+#endif
+
     switch (event_data.event) {
         case UIGrindEvent::PHASE_CHANGED: {
             ui_manager_->current_mode = event_data.mode;
@@ -513,31 +519,8 @@ void GrindingUIController::handle_grind_event(const GrindEventData& event_data) 
             break;
         }
         case UIGrindEvent::BACKGROUND_CHANGE:
-#if DEBUG_ENABLE_GRINDER_BACKGROUND_INDICATOR
-        {
-            static lv_style_t style_bg;
-            static bool style_initialized = false;
-
-            if (!style_initialized) {
-                lv_style_init(&style_bg);
-                style_initialized = true;
-            }
-
-#if defined(DEBUG_ENABLE_LOADCELL_MOCK) && (DEBUG_ENABLE_LOADCELL_MOCK != 0)
-            lv_color_t inactive_color = lv_color_hex(THEME_COLOR_BACKGROUND_MOCK);
-#else
-            lv_color_t inactive_color = lv_color_hex(THEME_COLOR_BACKGROUND);
-#endif
-            lv_color_t bg_color = event_data.background_active ?
-                lv_color_hex(THEME_COLOR_GRINDER_ACTIVE) :
-                inactive_color;
-
-            lv_style_set_bg_color(&style_bg, bg_color);
-            lv_obj_add_style(lv_scr_act(), &style_bg, 0);
-
-            LOG_UI_DEBUG("[UIManager] Background: %s\n", event_data.background_active ? "ACTIVE" : "INACTIVE");
-        }
-#endif
+            // Only sent with DEBUG_ENABLE_GRINDER_BACKGROUND_INDICATOR: motor on/off
+            ui_manager_->set_motor_indicator(event_data.background_active);
             break;
         case UIGrindEvent::PULSE_AVAILABLE:
             LOG_BLE("[UIManager] Pulse available - updating button layout\n");
@@ -546,14 +529,6 @@ void GrindingUIController::handle_grind_event(const GrindEventData& event_data) 
         case UIGrindEvent::PULSE_STARTED:
             LOG_BLE("[UIManager] Pulse #%d started (%.1fms)\n",
                     event_data.pulse_count, (float)event_data.pulse_duration_ms);
-#if DEBUG_ENABLE_GRINDER_BACKGROUND_INDICATOR
-        {
-            static lv_style_t style_bg;
-            lv_style_init(&style_bg);
-            lv_style_set_bg_color(&style_bg, lv_color_hex(THEME_COLOR_GRINDER_ACTIVE));
-            lv_obj_add_style(lv_scr_act(), &style_bg, 0);
-        }
-#endif
             break;
         case UIGrindEvent::PULSE_COMPLETED:
             LOG_BLE("[UIManager] Pulse #%d completed - weight: %.2fg\n",

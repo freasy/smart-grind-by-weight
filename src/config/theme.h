@@ -22,13 +22,13 @@
 // Background colors
 #define THEME_COLOR_BACKGROUND 0x000000                                        // Background color (black)
 #define THEME_COLOR_NEUTRAL 0x666666                                           // Neutral color (dark gray)
-#define THEME_COLOR_BACKGROUND_MOCK 0x035e03                                   // Background color when mock hardware is active (dark green)
+#define THEME_COLOR_BACKGROUND_GRINDING 0x023A02                               // Screen background during a grind and the Motor Test (dark green)
 
 // Status indication colors
 #define THEME_COLOR_SUCCESS 0x00AA00                                           // Success state color (green)
 #define THEME_COLOR_ERROR 0xFF0000                                             // Error state color (red)
 #define THEME_COLOR_WARNING 0xCC8800                                           // Warning state color (darker yellow/orange)
-#define THEME_COLOR_GRINDER_ACTIVE 0x403800                                    // Grinder active indicator (dark yellow)
+#define THEME_COLOR_GRINDER_ACTIVE 0x403800                                    // Motor-on background (dark yellow), only with DEBUG_ENABLE_GRINDER_BACKGROUND_INDICATOR
 
 //------------------------------------------------------------------------------
 // UI ELEMENT DIMENSIONS

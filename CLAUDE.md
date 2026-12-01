@@ -83,7 +83,8 @@ python3 tools/grinder.py analyze
 - `COLOR_ACCENT`: 0x00AAFF (Blue) - Highlights and accents
 - `COLOR_SUCCESS`: 0x00AA00 (Green) - Success states
 - `COLOR_WARNING`: 0xCC8800 (Orange) - Warning states
-- `COLOR_BACKGROUND`: 0x000000 (Black) - Background
+- `COLOR_BACKGROUND`: 0x000000 (Black) - Background at rest
+- `THEME_COLOR_BACKGROUND_GRINDING`: 0x023A02 (Dark green) - Screen background from grind start until the UI is back at READY (purge popup, completion, timeout and time-mode pulses included) and during the Motor Test, on every build. It follows the UI state (`UIManager::update_screen_background()`), not the motor, so pulses do not flicker it. `DEBUG_ENABLE_GRINDER_BACKGROUND_INDICATOR=1` adds the old dark-yellow motor-on flash (`THEME_COLOR_GRINDER_ACTIVE`, debug only). Mock builds show the grind time top left (`GrindClock`)
 - `COLOR_TEXT_PRIMARY`: 0xFFFFFF (White) - Primary text
 
 **Font Usage Hierarchy:**

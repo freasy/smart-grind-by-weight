@@ -317,7 +317,7 @@ Upgrading from a firmware with the three fixed profiles keeps your SINGLE/DOUBLE
 - **Tap** to select profiles or buttons
 - **Long press** on profile targets to edit/customize them
 
-> **Color cues:** The GRIND button background turns **red** in weight mode and **blue** in time mode, so you always know which behaviour is armed.
+> **Color cues:** The GRIND button background turns **red** in weight mode and **blue** in time mode, so you always know which behaviour is armed. While a grind runs, from the start until you are back on the ready screen (purge prompt and result screen included), the screen background is **dark green**; it is also green during the Motor Test and black otherwise.
 
 ### Grind Settings
 Access **Menu → Grind Settings** to configure:

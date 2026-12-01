@@ -74,14 +74,10 @@ void UIManager::init(HardwareManager* hw_mgr, StateMachine* sm,
 }
 
 void UIManager::create_ui() {
-    // Set background style
+    // Set background style (update_screen_background() turns it green while grinding)
     static lv_style_t style_screen;
     lv_style_init(&style_screen);
-#if defined(DEBUG_ENABLE_LOADCELL_MOCK) && (DEBUG_ENABLE_LOADCELL_MOCK != 0)
-    lv_style_set_bg_color(&style_screen, lv_color_hex(THEME_COLOR_BACKGROUND_MOCK));
-#else
     lv_style_set_bg_color(&style_screen, lv_color_hex(THEME_COLOR_BACKGROUND));
-#endif
     lv_obj_add_style(lv_scr_act(), &style_screen, 0);
 
     // Create all screens
@@ -307,6 +303,8 @@ void UIManager::switch_to_state(UIState new_state) {
         grinding_controller_->on_state_changed(new_state);
         grinding_controller_->update_grind_button_icon();
     }
+
+    update_screen_background();
 }
 
 void UIManager::begin_profile_edit(int profile_index, GrindMode mode, UIState return_state) {
@@ -372,25 +370,35 @@ void UIManager::register_controller_events() {
     if (jog_adjust_controller_) jog_adjust_controller_->register_events();
 }
 
-void UIManager::set_background_active(bool active) {
+void UIManager::set_motor_test_running(bool running) {
+    motor_test_running_ = running;
+    update_screen_background();
+}
+
+void UIManager::set_motor_indicator(bool motor_on) {
+    motor_indicator_on_ = motor_on;
+    update_screen_background();
+}
+
+// Dark green from grind start until the UI is back at READY (purge popup,
+// completion and timeout included) and while the Motor Test runs; black
+// otherwise. It follows the UI state rather than the motor, so correction
+// pulses do not make it flicker.
+void UIManager::update_screen_background() {
+    const UIState state = state_machine->get_current_state();
+    const bool grinding = state == UIState::GRINDING || state == UIState::PURGE_CONFIRM ||
+                          state == UIState::GRIND_COMPLETE || state == UIState::GRIND_TIMEOUT;
+    uint32_t color = (grinding || motor_test_running_) ? THEME_COLOR_BACKGROUND_GRINDING : THEME_COLOR_BACKGROUND;
 #if DEBUG_ENABLE_GRINDER_BACKGROUND_INDICATOR
-    static lv_style_t style_bg;
-    static bool style_initialized = false;
-
-    if (!style_initialized) {
-        lv_style_init(&style_bg);
-        style_initialized = true;
+    if (motor_indicator_on_) {
+        color = THEME_COLOR_GRINDER_ACTIVE;
     }
-
-#if defined(DEBUG_ENABLE_LOADCELL_MOCK) && (DEBUG_ENABLE_LOADCELL_MOCK != 0)
-    lv_color_t inactive_color = lv_color_hex(THEME_COLOR_BACKGROUND_MOCK);
-#else
-    lv_color_t inactive_color = lv_color_hex(THEME_COLOR_BACKGROUND);
 #endif
-    lv_color_t bg_color = active ? lv_color_hex(THEME_COLOR_GRINDER_ACTIVE) : inactive_color;
-    lv_style_set_bg_color(&style_bg, bg_color);
-    lv_obj_add_style(lv_scr_act(), &style_bg, 0);
-#endif
+    if (color == screen_background_color_) {
+        return;  // restyling the screen redraws all of it
+    }
+    screen_background_color_ = color;
+    lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(color), 0);
 }
 
 void UIManager::refresh_auto_action_settings() {

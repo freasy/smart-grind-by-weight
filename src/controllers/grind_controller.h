@@ -96,6 +96,7 @@ private:
     unsigned long start_time;
     unsigned long phase_start_time;
     unsigned long time_grind_start_ms;
+    uint32_t time_grind_elapsed_ms_ = 0;  // motor time of the current TIME grind (kept after it ends)
     
     float tolerance;
     GrindMode mode;

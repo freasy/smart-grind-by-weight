@@ -14,6 +14,7 @@ private:
     GrindingScreenChart chart_screen;
     Preferences* preferences;
     GrindMode current_mode;
+    bool time_only = false;
     
 public:
     GrindingScreen();
@@ -38,6 +39,12 @@ public:
     void reset_chart_data();
     void set_mode(GrindMode mode);
     void set_chart_time_prediction(uint32_t predicted_time_ms);
+
+    // Time-only mode (no load cell). Call after init() and before create(): the
+    // arc layout is used, showing the grind time; the weight chart is never shown.
+    void set_time_only(bool enabled);
+    void update_grind_time(uint32_t grind_time_ms) { arc_screen.update_grind_time(grind_time_ms); }
+    void update_pulse_count(int pulse_count) { arc_screen.update_pulse_count(pulse_count); }
 
     // ADDED: Public accessors for individual screen objects
     lv_obj_t* get_arc_screen_obj() const { return arc_screen.get_screen(); }

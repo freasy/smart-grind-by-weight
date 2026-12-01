@@ -68,6 +68,25 @@ void style_profile_name_label(lv_obj_t* label) {
     lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
 }
 
+namespace {
+void disable_recursively(lv_obj_t* object) {
+    lv_obj_add_state(object, LV_STATE_DISABLED);
+    lv_obj_clear_flag(object, LV_OBJ_FLAG_CLICKABLE);
+    const uint32_t child_count = lv_obj_get_child_count(object);
+    for (uint32_t i = 0; i < child_count; ++i) {
+        disable_recursively(lv_obj_get_child(object, i));
+    }
+}
+}  // namespace
+
+void style_as_unavailable(lv_obj_t* object) {
+    if (!object) {
+        return;
+    }
+    lv_obj_set_style_opa(object, LV_OPA_50, 0);
+    disable_recursively(object);
+}
+
 lv_obj_t* create_profile_label(lv_obj_t* parent, lv_obj_t** profile_label, lv_obj_t** weight_label){
     lv_obj_t* label_container = lv_obj_create(parent);
     lv_obj_set_size(label_container, LV_PCT(100), LV_SIZE_CONTENT);

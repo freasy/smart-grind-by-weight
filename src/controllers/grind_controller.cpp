@@ -152,6 +152,7 @@ void GrindController::start_grind(float target, uint32_t time_ms, GrindMode grin
     motor_stop_target_weight = GRIND_UNDERSHOOT_TARGET_G; // Start with a safe default
 
     time_grind_start_ms = 0;
+    time_grind_elapsed_ms_ = 0;
 
     flow_start_confirmed = false;
 
@@ -315,6 +316,10 @@ void GrindController::update() {
     
     // Increment loop counter for current phase performance tracking
     current_phase_loop_count = current_phase_loop_count + 1;
+
+    if (phase == GrindPhase::TIME_GRINDING && time_grind_start_ms != 0) {
+        time_grind_elapsed_ms_ = static_cast<uint32_t>(now - time_grind_start_ms);
+    }
 
     monitor_mechanical_instability(loop_data);
     
@@ -757,6 +762,7 @@ void GrindController::switch_phase(GrindPhase new_phase, const GrindLoopData& lo
     event_data.progress_percent = get_progress_percent();
     event_data.phase_display_text = get_phase_name(new_phase);
     event_data.show_taring_text = show_taring_text();
+    event_data.grind_time_ms = time_grind_elapsed_ms_;
     
     // Special handling for completion and timeout events
     if (new_phase == GrindPhase::COMPLETED) {
@@ -948,6 +954,7 @@ void GrindController::emit_progress_update(const GrindLoopData& loop_data) {
     progress_event.phase_display_text = get_phase_name();
     progress_event.show_taring_text = show_taring_text();
     progress_event.flow_rate = loop_data.flow_rate;
+    progress_event.grind_time_ms = time_grind_elapsed_ms_;
     emit_ui_event(progress_event);
 }
 

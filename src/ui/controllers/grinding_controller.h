@@ -57,6 +57,8 @@ private:
     bool chart_updates_enabled_ = false;
     float final_grind_weight_ = 0.0f;
     int final_grind_progress_ = 0;
+    uint32_t final_grind_time_ms_ = 0;  // time-only mode: motor time shown on the complete screen
+    int final_pulse_count_ = 0;
     float error_grind_weight_ = 0.0f;
     int error_grind_progress_ = 0;
     char error_message_[32] = {0};

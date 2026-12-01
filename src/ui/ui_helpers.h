@@ -20,6 +20,11 @@ lv_obj_t* create_profile_label(lv_obj_t* parent, lv_obj_t** profile_label, lv_ob
 // One-line, full-width, centered profile name that ends with "..." when too long.
 void style_profile_name_label(lv_obj_t* label);
 
+// Greys out a control that needs hardware the device does not have (e.g. the
+// load cell in time-only mode): half opacity, and neither it nor any child
+// reacts to touch.
+void style_as_unavailable(lv_obj_t* object);
+
 lv_obj_t* create_dual_button_row(lv_obj_t* parent, lv_obj_t** left_button, lv_obj_t** right_button, 
                                 const char* left_name, const char* right_name, 
                                 lv_color_t left_color = lv_color_hex(THEME_COLOR_NEUTRAL), 

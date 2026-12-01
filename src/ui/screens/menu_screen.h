@@ -178,4 +178,8 @@ private:
     lv_obj_t *create_data_label(lv_obj_t *parent, const char *name,
                                 lv_obj_t **variable, bool stacked = false);
     lv_obj_t *create_description_label(lv_obj_t *parent, const char *text);
+    // Time-only mode: no load cell installed (Menu → Grind Settings → Load Cell).
+    bool is_time_only() const;
+    // Adds the "needs a load cell" hint under a section heading in time-only mode.
+    void add_load_cell_hint(lv_obj_t *parent, const char *text = "Needs a load cell.");
 };

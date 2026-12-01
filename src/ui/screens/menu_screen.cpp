@@ -151,10 +151,12 @@ void MenuScreen::create_menu_ui() {
     diagnostics_page = lv_menu_page_create(menu, "Diagnostics");
     create_diagnostics_page(diagnostics_page);
 
+    profile_pages.set_time_only(is_time_only());
     profile_pages.create(menu);
 
     // Create menu items grouped with separators
     create_separator(main_page, "Tools");
+    add_load_cell_hint(main_page, "Scale, Calibrate and Tune Pulses need a load cell.");
     scale_item = create_menu_item(main_page, "Scale");
     cal_button = create_menu_item(main_page, "Calibrate");
     autotune_button = create_menu_item(main_page, "Tune Pulses");
@@ -179,6 +181,11 @@ void MenuScreen::create_menu_ui() {
     if (motor_test_button) {
         lv_obj_add_event_cb(motor_test_button, EventBridgeLVGL::dispatch_event, LV_EVENT_CLICKED,
                            reinterpret_cast<void*>(static_cast<intptr_t>(ET::MENU_MOTOR_TEST)));
+    }
+    if (is_time_only()) {
+        style_as_unavailable(scale_item);
+        style_as_unavailable(cal_button);
+        style_as_unavailable(autotune_button);
     }
 
     create_separator(main_page, "Settings");
@@ -386,6 +393,7 @@ void MenuScreen::create_grind_mode_page(lv_obj_t* parent) {
 
     // Mode Selection separator/label
     create_separator(parent, "Mode Selection");
+    add_load_cell_hint(parent, "Grinding by weight needs a load cell.");
 
     // Radio button group for grind mode selection at top
     const char* grind_modes[] = {"Weight", "Time"};
@@ -410,17 +418,19 @@ void MenuScreen::create_grind_mode_page(lv_obj_t* parent) {
     lv_obj_set_width(swipe_desc_label, UI_WIDTH(260));
 
     // Swipe toggle using existing pattern
-    create_toggle_row(parent, "Swipe", &grind_mode_swipe_toggle);
+    lv_obj_t* swipe_row = create_toggle_row(parent, "Swipe", &grind_mode_swipe_toggle);
 
     // Automatic actions section
     create_separator(parent, "Automation");
+    add_load_cell_hint(parent);
     create_description_label(parent, "Start the selected profile as soon as the cup lands on the scale.");
-    create_toggle_row(parent, "Start", &auto_start_toggle);
+    lv_obj_t* auto_start_row = create_toggle_row(parent, "Start", &auto_start_toggle);
     create_description_label(parent, "Exit the completion screen once that cup weight drops away.");
-    create_toggle_row(parent, "Return", &auto_return_toggle);
+    lv_obj_t* auto_return_row = create_toggle_row(parent, "Return", &auto_return_toggle);
 
     // Grinder Purging section
     create_separator(parent, "Purging");
+    add_load_cell_hint(parent);
     create_description_label(parent, "Decide what do do with the grinded coffee after the grinder is primed.");
 
     // Radio button group for grinder purge mode (Keep/Remove)
@@ -441,14 +451,25 @@ void MenuScreen::create_grind_mode_page(lv_obj_t* parent) {
     // Slider for grinder purge amount (uses kPurgeSliderScale for resolution)
     const uint32_t slider_min_units = static_cast<uint32_t>(GRIND_PURGE_AMOUNT_MIN_G * kPurgeSliderScale + 0.5f);
     const uint32_t slider_max_units = static_cast<uint32_t>(GRIND_PURGE_AMOUNT_MAX_G * kPurgeSliderScale + 0.5f);
-    create_slider_row(parent, "Amount", &grinder_purge_amount_label, &grinder_purge_amount_slider,
+    lv_obj_t* purge_amount_row = create_slider_row(parent, "Amount", &grinder_purge_amount_label, &grinder_purge_amount_slider,
                      lv_color_hex(THEME_COLOR_ACCENT), slider_min_units, slider_max_units);
 
     create_description_label(parent, "Set how long grounds stay fresh before showing purge prompt.");
 
     // Slider for grind freshness hours (discrete steps: 0.5, 1, 2, 3, 4, 8, 12, 24, 48)
-    create_slider_row(parent, "Freshness", &grind_freshness_hours_label, &grind_freshness_hours_slider,
+    lv_obj_t* freshness_row = create_slider_row(parent, "Freshness", &grind_freshness_hours_label, &grind_freshness_hours_slider,
                      lv_color_hex(THEME_COLOR_ACCENT), 0, 8);  // 9 positions (0-8)
+
+    if (is_time_only()) {
+        // Everything below the Load Cell switch needs the scale
+        style_as_unavailable(grind_mode_radio_group);
+        style_as_unavailable(swipe_row);
+        style_as_unavailable(auto_start_row);
+        style_as_unavailable(auto_return_row);
+        style_as_unavailable(grinder_purge_mode_radio_group);
+        style_as_unavailable(purge_amount_row);
+        style_as_unavailable(freshness_row);
+    }
 
     // Register events for the toggles (done here because widgets are created lazily)
     using ET = EventBridgeLVGL::EventType;
@@ -687,9 +708,15 @@ void MenuScreen::hide() {
 void MenuScreen::update_info(const WeightSensor* weight_sensor, unsigned long uptime_ms, size_t free_heap) {
     if (!visible) return;
 
-    set_label_text_float(instant_label, weight_sensor->get_instant_weight(), "g");
-    set_label_text_int(samples_label, weight_sensor->get_sample_count());
-    set_label_text_int(raw_label, weight_sensor->get_raw_adc_instant());
+    if (is_time_only()) {
+        lv_label_set_text(instant_label, "n/a");
+        lv_label_set_text(samples_label, "n/a");
+        lv_label_set_text(raw_label, "n/a");
+    } else {
+        set_label_text_float(instant_label, weight_sensor->get_instant_weight(), "g");
+        set_label_text_int(samples_label, weight_sensor->get_sample_count());
+        set_label_text_int(raw_label, weight_sensor->get_raw_adc_instant());
+    }
 
     // Update uptime - use compact format to avoid horizontal scrolling
     unsigned long seconds = uptime_ms / 1000;
@@ -706,6 +733,20 @@ void MenuScreen::update_info(const WeightSensor* weight_sensor, unsigned long up
 
 void MenuScreen::update_diagnostics(WeightSensor* weight_sensor) {
     if (!visible || !diagnostics_controller) return;
+
+    if (is_time_only()) {
+        lv_label_set_text(diag_status_label, "Not installed");
+        lv_obj_set_style_text_color(diag_status_label, lv_color_hex(THEME_COLOR_TEXT_SECONDARY), 0);
+        lv_label_set_text(diag_calibration_factor_label, "n/a");
+        lv_label_set_text(diag_std_dev_g_label, "n/a");
+        lv_label_set_text(diag_std_dev_adc_label, "n/a");
+        lv_label_set_text(diag_noise_level_label, "n/a");
+        lv_label_set_text(diag_motor_latency_label, "n/a");
+        lv_label_set_text(diag_info_label, "Time-only mode. Turn the load cell on in Menu > Grind Settings.");
+        lv_obj_set_style_text_color(diag_info_label, lv_color_hex(THEME_COLOR_TEXT_SECONDARY), 0);
+        lv_obj_clear_flag(diag_info_label, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
 
     // Update standard deviations only every 1 second to reduce noise
     static unsigned long last_std_dev_update = 0;
@@ -1067,6 +1108,18 @@ lv_obj_t* MenuScreen::create_menu_item(lv_obj_t* parent, const char* text) {
     return cont;
 }
 
+bool MenuScreen::is_time_only() const {
+    return hardware_manager && !hardware_manager->has_load_cell();
+}
+
+void MenuScreen::add_load_cell_hint(lv_obj_t* parent, const char* text) {
+    if (!is_time_only()) {
+        return;  // with a load cell nothing is greyed, so no hint (and no extra object)
+    }
+    lv_obj_t* hint = create_description_label(parent, text);
+    lv_obj_set_style_text_color(hint, lv_color_hex(THEME_COLOR_WARNING), 0);
+}
+
 lv_obj_t* MenuScreen::create_toggle_row(lv_obj_t* parent, const char* text, lv_obj_t** out_toggle) {
     lv_obj_t* row_container = lv_obj_create(parent);
     style_as_button(row_container);
@@ -1184,6 +1237,9 @@ void MenuScreen::update_grind_mode_toggles() {
         }
     }
 
+    if (is_time_only()) {
+        mode_index = 1;  // only Time without a load cell (the stored choice is kept)
+    }
     if (grind_mode_radio_group) {
         radio_button_group_set_selection(grind_mode_radio_group, mode_index);
     }

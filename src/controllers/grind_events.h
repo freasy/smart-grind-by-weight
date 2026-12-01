@@ -24,6 +24,7 @@ struct GrindEventData {
     const char* phase_display_text;
     bool show_taring_text;
     float flow_rate;              // For PROGRESS_UPDATED event
+    uint32_t grind_time_ms;       // TIME mode: motor time of the main grind so far (without extra pulses)
     
     // Additional data for specific events
     float final_weight;           // For COMPLETED event

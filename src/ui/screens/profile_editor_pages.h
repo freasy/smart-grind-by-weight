@@ -25,6 +25,9 @@ public:
     static constexpr const char* kSpaceKeyLabel = "space";
 
     void create(lv_obj_t* menu);
+    // Time-only mode (no load cell): rows show the time target only and the
+    // Weight row is greyed. Set before the pages are populated.
+    void set_time_only(bool enabled) { time_only_ = enabled; }
 
     lv_obj_t* get_list_page() const { return list_page_; }
     lv_obj_t* get_detail_page() const { return detail_page_; }
@@ -62,6 +65,7 @@ public:
 
 private:
     lv_obj_t* menu_ = nullptr;
+    bool time_only_ = false;
     lv_obj_t* list_page_ = nullptr;
     lv_obj_t* list_rows_[USER_PROFILE_MAX_COUNT] = {};
     bool list_populated_ = false;

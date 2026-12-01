@@ -84,6 +84,7 @@ void UIManager::create_ui() {
     ready_screen.create();
     edit_screen.create();
     grinding_screen.init(hardware_manager->get_preferences());
+    grinding_screen.set_time_only(!hardware_manager->has_load_cell());
     grinding_screen.create();
     grinding_screen.set_mode(current_mode);
     menu_screen.create(bluetooth_manager, grind_controller, &grinding_screen, hardware_manager, diagnostics_controller_.get());
@@ -417,6 +418,9 @@ void UIManager::update_auto_actions() {
     if ((!auto_actions_.auto_start_enabled && !auto_actions_.auto_return_enabled) ||
         !hardware_manager || !state_machine) {
         return;
+    }
+    if (!hardware_manager->has_load_cell()) {
+        return;  // Start on Cup / Return on Removal need the scale
     }
 
     auto* sensor = hardware_manager->get_weight_sensor();

@@ -23,8 +23,18 @@ void GrindingScreen::init(Preferences* prefs) {
         : (IGrindingScreen*)&arc_screen;
 }
 
+void GrindingScreen::set_time_only(bool enabled) {
+    time_only = enabled;
+    arc_screen.set_time_only(enabled);
+    if (enabled) {
+        // The chart plots weight and flow: without a load cell only the arc is used.
+        current_layout = GrindScreenLayout::MINIMAL_ARC;
+        active_screen = &arc_screen;
+    }
+}
+
 void GrindingScreen::set_layout(GrindScreenLayout layout) {
-    if (current_layout == layout) return;
+    if (time_only || current_layout == layout) return;
     
     bool was_visible = is_visible();
     

@@ -254,6 +254,9 @@ void GrindingUIController::handle_layout_toggle() {
     if (!ui_manager_ || !ui_manager_->state_machine) {
         return;
     }
+    if (ui_manager_->hardware_manager && !ui_manager_->hardware_manager->has_load_cell()) {
+        return;  // time-only mode: the weight chart layout is not offered
+    }
 
     if (ui_manager_->state_machine->is_state(UIState::GRINDING) ||
         ui_manager_->state_machine->is_state(UIState::GRIND_COMPLETE) ||
@@ -452,6 +455,7 @@ void GrindingUIController::handle_grind_event(const GrindEventData& event_data) 
                 ui_manager_->grinding_screen.update_tare_display();
             } else {
                 ui_manager_->grinding_screen.update_current_weight(event_data.current_weight);
+                ui_manager_->grinding_screen.update_grind_time(event_data.grind_time_ms);
                 ui_manager_->grinding_screen.update_progress(event_data.progress_percent);
 
                 if (chart_updates_enabled_ &&
@@ -472,6 +476,7 @@ void GrindingUIController::handle_grind_event(const GrindEventData& event_data) 
                 ui_manager_->current_mode = event_data.mode;
                 ui_manager_->grinding_screen.set_mode(ui_manager_->current_mode);
                 ui_manager_->grinding_screen.update_current_weight(event_data.current_weight);
+                ui_manager_->grinding_screen.update_grind_time(event_data.grind_time_ms);
                 ui_manager_->grinding_screen.update_progress(event_data.progress_percent);
 
                 if (chart_updates_enabled_ &&
@@ -490,6 +495,10 @@ void GrindingUIController::handle_grind_event(const GrindEventData& event_data) 
             ui_manager_->grinding_screen.set_mode(ui_manager_->current_mode);
             final_grind_weight_ = event_data.final_weight;
             final_grind_progress_ = event_data.progress_percent;
+            final_grind_time_ms_ = event_data.grind_time_ms;
+            final_pulse_count_ = event_data.pulse_count;
+            ui_manager_->grinding_screen.update_grind_time(final_grind_time_ms_);
+            ui_manager_->grinding_screen.update_pulse_count(final_pulse_count_);
             LOG_BLE("GRIND COMPLETE - Final settled weight captured: %.2fg (Progress: %d%%)\n",
                     final_grind_weight_, final_grind_progress_);
             chart_updates_enabled_ = false;
@@ -580,6 +589,8 @@ void GrindingUIController::enter_grinding_state() {
         ui_manager_->grinding_screen.update_current_weight(weight_sensor->get_display_weight());
     }
     ui_manager_->grinding_screen.update_progress(0);
+    ui_manager_->grinding_screen.update_grind_time(0);
+    ui_manager_->grinding_screen.update_pulse_count(0);
     if (grind_button_) {
         lv_obj_clear_flag(grind_button_, LV_OBJ_FLAG_HIDDEN);
     }
@@ -593,6 +604,8 @@ void GrindingUIController::enter_grind_complete_state() {
     ui_manager_->grinding_screen.set_mode(ui_manager_->current_mode);
     ui_manager_->grinding_screen.update_current_weight(final_grind_weight_);
     ui_manager_->grinding_screen.update_progress(final_grind_progress_);
+    ui_manager_->grinding_screen.update_grind_time(final_grind_time_ms_);
+    ui_manager_->grinding_screen.update_pulse_count(final_pulse_count_);
 }
 
 void GrindingUIController::enter_grind_timeout_state() {

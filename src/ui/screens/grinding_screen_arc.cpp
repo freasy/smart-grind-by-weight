@@ -46,12 +46,22 @@ void GrindingScreenArc::create() {
     lv_obj_set_style_arc_width(progress_arc, UI_PX(12), LV_PART_MAIN);
     lv_obj_remove_style(progress_arc, nullptr, LV_PART_KNOB);
 
-    // Current weight label (inside arc)
+    // Current weight label (inside arc); the elapsed grind time in time-only mode
     weight_label = lv_label_create(progress_arc);
-    lv_label_set_text(weight_label, "0.0g");
+    lv_label_set_text(weight_label, time_only ? "0.0s" : "0.0g");
     lv_obj_set_style_text_font(weight_label, UI_FONT(56), 0);
     lv_obj_set_style_text_color(weight_label, lv_color_hex(THEME_COLOR_TEXT_PRIMARY), 0);
     lv_obj_center(weight_label);
+
+    if (time_only) {
+        // Target time (while grinding) or extra pulses (when done), under the elapsed time
+        detail_label = lv_label_create(progress_arc);
+        lv_label_set_text(detail_label, "");
+        lv_obj_set_style_text_font(detail_label, UI_FONT(24), 0);
+        lv_obj_set_style_text_color(detail_label, lv_color_hex(THEME_COLOR_TEXT_SECONDARY), 0);
+        lv_obj_align(detail_label, LV_ALIGN_CENTER, 0, UI_PX(48));
+        lv_label_set_text(target_label, "");  // the target is shown inside the arc
+    }
     
     // MODIFIED: Ensure all child widgets pass click events to the parent screen
     for (uint32_t i = 0; i < lv_obj_get_child_cnt(screen); i++) {
@@ -91,18 +101,30 @@ void GrindingScreenArc::update_target_weight_text(const char* text) {
 }
 
 void GrindingScreenArc::update_target_time(float seconds) {
+    if (time_only) {
+        snprintf(target_time_text, sizeof(target_time_text), "/ %.1fs", seconds);
+        lv_label_set_text(detail_label, target_time_text);
+        lv_label_set_text(target_label, "");  // clears an error text from a previous grind
+        return;
+    }
     char target_text[32];
     snprintf(target_text, sizeof(target_text), "Time: %.1fs", seconds);
     lv_label_set_text(target_label, target_text);
 }
 
 void GrindingScreenArc::update_current_weight(float weight) {
+    if (time_only) {
+        return;  // no load cell: the big label shows the grind time
+    }
     char weight_text[16];
     snprintf(weight_text, sizeof(weight_text), SYS_WEIGHT_DISPLAY_FORMAT, weight);
     lv_label_set_text(weight_label, weight_text);
 }
 
 void GrindingScreenArc::update_tare_display() {
+    if (time_only) {
+        return;  // nothing is tared without a load cell
+    }
     lv_label_set_text(weight_label, "TARE");
     lv_arc_set_value(progress_arc, 0);  // Reset arc to 0 during taring
 }
@@ -113,4 +135,26 @@ void GrindingScreenArc::update_progress(int percent) {
 
 void GrindingScreenArc::set_time_mode(bool enabled) {
     time_mode = enabled;
+}
+
+void GrindingScreenArc::update_grind_time(uint32_t grind_time_ms) {
+    if (!time_only) {
+        return;
+    }
+    char time_text[16];
+    snprintf(time_text, sizeof(time_text), "%.1fs", grind_time_ms / 1000.0f);
+    lv_label_set_text(weight_label, time_text);
+}
+
+void GrindingScreenArc::update_pulse_count(int pulse_count) {
+    if (!time_only) {
+        return;
+    }
+    if (pulse_count <= 0) {
+        lv_label_set_text(detail_label, target_time_text);
+        return;
+    }
+    char pulse_text[24];
+    snprintf(pulse_text, sizeof(pulse_text), "+%d pulse%s", pulse_count, pulse_count == 1 ? "" : "s");
+    lv_label_set_text(detail_label, pulse_text);
 }

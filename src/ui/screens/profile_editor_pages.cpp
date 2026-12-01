@@ -124,8 +124,12 @@ lv_obj_t* create_value_row(lv_obj_t* parent, const char* text, lv_obj_t** value_
     return row;
 }
 
-void format_targets(char* buffer, size_t size, float weight, float time_seconds) {
-    snprintf(buffer, size, "%.1fg / %.1fs", weight, time_seconds);
+void format_targets(char* buffer, size_t size, float weight, float time_seconds, bool time_only) {
+    if (time_only) {
+        snprintf(buffer, size, "%.1fs", time_seconds);  // only the time is used without a load cell
+    } else {
+        snprintf(buffer, size, "%.1fg / %.1fs", weight, time_seconds);
+    }
 }
 
 }  // namespace
@@ -190,7 +194,7 @@ void ProfileEditorPages::populate_list(const ProfileEditorItem items[], int coun
                                     lv_color_hex(items[i].selected ? THEME_COLOR_ACCENT : THEME_COLOR_TEXT_PRIMARY), 0);
 
         char targets[32];
-        format_targets(targets, sizeof(targets), items[i].weight, items[i].time_seconds);
+        format_targets(targets, sizeof(targets), items[i].weight, items[i].time_seconds, time_only_);
         lv_obj_t* targets_label = lv_label_create(text_column);
         lv_label_set_text(targets_label, targets);
         lv_obj_set_style_text_font(targets_label, &lv_font_montserrat_24, 0);
@@ -226,6 +230,11 @@ lv_obj_t* ProfileEditorPages::create_detail_page() {
     name_row_ = create_value_row(detail_page_, "Name", &name_value_label_);
     weight_row_ = create_value_row(detail_page_, "Weight", &weight_value_label_);
     time_row_ = create_value_row(detail_page_, "Time", &time_value_label_);
+    if (time_only_) {
+        style_as_unavailable(weight_row_);
+        lv_obj_t* hint = create_description(detail_page_, "Weight needs a load cell.");
+        lv_obj_set_style_text_color(hint, lv_color_hex(THEME_COLOR_WARNING), 0);
+    }
 
     delete_button_ = create_button(detail_page_, LV_SYMBOL_TRASH " Delete", lv_color_hex(THEME_COLOR_ERROR));
     lv_obj_set_style_margin_top(delete_button_, 20, 0);

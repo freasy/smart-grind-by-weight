@@ -1,4 +1,7 @@
 #pragma once
+#include "../../config/constants.h"
+
+#if DEBUG_ENABLE_LOADCELL_MOCK
 #include <stdint.h>
 #include "../../controllers/grind_controller.h"
 
@@ -21,3 +24,5 @@ private:
     uint32_t stop_ms_ = 0;         // end of the grind; 0 while it runs
     uint32_t pause_start_ms_ = 0;  // purge popup open since; 0 = not paused
 };
+
+#endif  // DEBUG_ENABLE_LOADCELL_MOCK

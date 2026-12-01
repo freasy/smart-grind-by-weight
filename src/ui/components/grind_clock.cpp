@@ -1,5 +1,7 @@
 #include "grind_clock.h"
 
+#if DEBUG_ENABLE_LOADCELL_MOCK
+
 namespace {
 bool motor_starts_in(GrindPhase phase) {
     return phase == GrindPhase::PRIME || phase == GrindPhase::PREDICTIVE || phase == GrindPhase::TIME_GRINDING;
@@ -59,3 +61,5 @@ uint32_t GrindClock::elapsed_ms(uint32_t now_ms, uint32_t limit_ms) const {
     const uint32_t elapsed = end_ms - start_ms_;
     return (limit_ms > 0 && elapsed > limit_ms) ? limit_ms : elapsed;
 }
+
+#endif  // DEBUG_ENABLE_LOADCELL_MOCK

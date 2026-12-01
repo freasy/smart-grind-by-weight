@@ -519,7 +519,8 @@ void GrindingUIController::handle_grind_event(const GrindEventData& event_data) 
             break;
         }
         case UIGrindEvent::BACKGROUND_CHANGE:
-            // Only sent with DEBUG_ENABLE_GRINDER_BACKGROUND_INDICATOR: motor on/off
+            // The grinder reports motor on/off in every build, but GrindController
+            // forwards it to the UI only with DEBUG_ENABLE_GRINDER_BACKGROUND_INDICATOR.
             ui_manager_->set_motor_indicator(event_data.background_active);
             break;
         case UIGrindEvent::PULSE_AVAILABLE:

@@ -55,6 +55,9 @@ private:
     static DashboardUIController* instance_;
 
     UIManager* ui_manager_;
+    // Weight data (graph, scale and weight rows). A grinder without a load
+    // cell (time-only mode) turns it off; everything else stays the same.
+    bool show_scale_data_ = true;
 
     // Grind session shown in the live data rows
     uint32_t session_start_ms_ = 0;

@@ -191,5 +191,8 @@ private:
 public:
     DashboardScreen dashboard_screen;
     bool is_dashboard_active() const { return dashboard_controller_ != nullptr; }
+#else
+public:
+    bool is_dashboard_active() const { return false; }
 #endif
 };

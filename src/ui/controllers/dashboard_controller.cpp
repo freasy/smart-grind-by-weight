@@ -86,8 +86,10 @@ void DashboardUIController::build() {
     handlers.on_settings_clicked = on_settings_clicked;
     handlers.user_data = this;
 
-    ui_manager_->dashboard_screen.create(handlers);
-    ui_manager_->grinding_screen.embed_chart(ui_manager_->dashboard_screen.get_graph_container());
+    ui_manager_->dashboard_screen.create(handlers, show_scale_data_);
+    if (show_scale_data_) {
+        ui_manager_->grinding_screen.embed_chart(ui_manager_->dashboard_screen.get_graph_container());
+    }
 }
 
 void DashboardUIController::dispatch_event(const GrindEventData& event_data) {
@@ -339,18 +341,26 @@ void DashboardUIController::render_idle_rows() {
     DashboardScreen& screen = ui.dashboard_screen;
     char text[24];
 
-    WeightSensor* sensor = ui.hardware_manager ? ui.hardware_manager->get_weight_sensor() : nullptr;
-    format_weight(text, sizeof(text), sensor ? sensor->get_display_weight() : 0.0f);
-    screen.set_data_row(kRowWeight, "Scale", text);
+    if (show_scale_data_) {
+        WeightSensor* sensor = ui.hardware_manager ? ui.hardware_manager->get_weight_sensor() : nullptr;
+        format_weight(text, sizeof(text), sensor ? sensor->get_display_weight() : 0.0f);
+        screen.set_data_row(kRowWeight, "Scale", text);
+    } else {
+        screen.set_data_row(kRowWeight, nullptr, nullptr);
+    }
     screen.set_data_row(kRowSecond, "Mode", get_grind_mode_traits(ui.current_mode).name);
 
     if (!has_last_result_) {
         screen.set_data_row(kRowThird, "Last", "-");
         screen.set_data_row(kRowFourth, nullptr, nullptr);
     } else {
-        format_weight(text, sizeof(text), last_weight_);
-        screen.set_data_row(kRowThird, "Last", text);
-        if (last_mode_ == GrindMode::WEIGHT) {
+        if (show_scale_data_) {
+            format_weight(text, sizeof(text), last_weight_);
+            screen.set_data_row(kRowThird, "Last", text);
+        } else {
+            screen.set_data_row(kRowThird, nullptr, nullptr);
+        }
+        if (show_scale_data_ && last_mode_ == GrindMode::WEIGHT) {
             std::snprintf(text, sizeof(text), "%+.1fg", last_weight_ - last_target_weight_);
             screen.set_data_row(kRowFourth, "Diff", text);
         } else {
@@ -366,15 +376,19 @@ void DashboardUIController::render_grind_rows() {
     GrindController* grind = ui_manager_->grind_controller;
     char text[24];
 
-    if (taring_) {
-        screen.set_data_row(kRowWeight, "Weight", "TARE");
+    if (!show_scale_data_) {
+        screen.set_data_row(kRowWeight, nullptr, nullptr);
+        screen.set_data_row(kRowSecond, nullptr, nullptr);
     } else {
-        format_weight(text, sizeof(text), live_weight_);
-        screen.set_data_row(kRowWeight, "Weight", text);
+        if (taring_) {
+            screen.set_data_row(kRowWeight, "Weight", "TARE");
+        } else {
+            format_weight(text, sizeof(text), live_weight_);
+            screen.set_data_row(kRowWeight, "Weight", text);
+        }
+        std::snprintf(text, sizeof(text), "%.1fg/s", live_flow_);
+        screen.set_data_row(kRowSecond, "Flow", text);
     }
-
-    std::snprintf(text, sizeof(text), "%.1fg/s", live_flow_);
-    screen.set_data_row(kRowSecond, "Flow", text);
 
     std::snprintf(text, sizeof(text), "%.1fs", session_elapsed_ms() / 1000.0f);
     screen.set_data_row(kRowThird, "Time", text);

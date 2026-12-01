@@ -24,6 +24,7 @@ void make_plain_container(lv_obj_t* obj) {
     lv_obj_set_style_border_width(obj, 0, 0);
     lv_obj_set_style_radius(obj, 0, 0);
     lv_obj_set_style_pad_all(obj, 0, 0);
+    lv_obj_set_style_pad_gap(obj, 0, 0);  // the theme's default flex gap would narrow the columns
     lv_obj_clear_flag(obj, LV_OBJ_FLAG_SCROLLABLE);
 }
 
@@ -42,30 +43,20 @@ void set_enabled(lv_obj_t* obj, bool enabled) {
     lv_obj_set_style_opa(obj, enabled ? LV_OPA_COVER : LV_OPA_40, 0);
 }
 
-// Changing the hidden flag redraws the object even when it already has that
-// state; the live rows are refreshed several times a second.
-void set_hidden(lv_obj_t* obj, bool hidden) {
-    if (lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN) == hidden) {
-        return;
-    }
-    if (hidden) {
-        lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
-    } else {
-        lv_obj_clear_flag(obj, LV_OBJ_FLAG_HIDDEN);
-    }
-}
-
+// lv_label_set_text() redraws the label even for the same text, and the live
+// rows are refreshed several times a second.
 void set_label_text_if_changed(lv_obj_t* label, const char* text) {
     const char* shown = lv_label_get_text(label);
     if (shown && std::strcmp(shown, text) == 0) {
-        return;  // setting the same text would still redraw the label
+        return;
     }
     lv_label_set_text(label, text);
 }
 }  // namespace
 
-void DashboardScreen::create(const Handlers& handlers) {
+void DashboardScreen::create(const Handlers& handlers, bool show_graph) {
     handlers_ = handlers;
+    show_graph_ = show_graph;
 
     screen_ = lv_obj_create(lv_scr_act());
     make_plain_container(screen_);
@@ -128,10 +119,12 @@ void DashboardScreen::create_middle_column() {
     lv_obj_set_style_border_width(column, UI_PX(1), 0);
     lv_obj_set_style_border_color(column, lv_color_hex(kColumnBorderColor), 0);
 
-    tab_switch_ = create_radio_button_group(column, kTabOptions, 2, LV_FLEX_FLOW_ROW,
-                                            static_cast<int>(MiddleTab::PROFILES), UI_PX(kTabButtonWidthPx),
-                                            UI_PX(kSwitchHeightPx), handlers_.on_tab_selected, handlers_.user_data);
-    fit_switch_to_column(tab_switch_);
+    if (show_graph_) {
+        tab_switch_ = create_radio_button_group(column, kTabOptions, 2, LV_FLEX_FLOW_ROW,
+                                                static_cast<int>(MiddleTab::PROFILES), UI_PX(kTabButtonWidthPx),
+                                                UI_PX(kSwitchHeightPx), handlers_.on_tab_selected, handlers_.user_data);
+        fit_switch_to_column(tab_switch_);
+    }
 
     profile_list_ = lv_obj_create(column);
     make_plain_container(profile_list_);
@@ -144,11 +137,13 @@ void DashboardScreen::create_middle_column() {
     lv_obj_set_scroll_dir(profile_list_, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(profile_list_, LV_SCROLLBAR_MODE_AUTO);
 
-    // GrindingScreen embeds its chart here (GrindingScreen::embed_chart).
-    graph_container_ = lv_obj_create(column);
-    make_plain_container(graph_container_);
-    lv_obj_set_width(graph_container_, LV_PCT(100));
-    lv_obj_set_flex_grow(graph_container_, 1);
+    if (show_graph_) {
+        // GrindingScreen embeds its chart here (GrindingScreen::embed_chart).
+        graph_container_ = lv_obj_create(column);
+        make_plain_container(graph_container_);
+        lv_obj_set_width(graph_container_, LV_PCT(100));
+        lv_obj_set_flex_grow(graph_container_, 1);
+    }
 
     set_middle_tab(MiddleTab::PROFILES);
 }
@@ -235,6 +230,9 @@ int32_t DashboardScreen::left_column_center_x() const {
 }
 
 void DashboardScreen::set_middle_tab(MiddleTab tab) {
+    if (!show_graph_) {
+        return;  // the profile list is the whole middle column
+    }
     middle_tab_ = tab;
     radio_button_group_set_selection(tab_switch_, static_cast<int>(tab));
     if (tab == MiddleTab::GRAPH) {
@@ -290,10 +288,11 @@ void DashboardScreen::set_data_row(int row, const char* name, const char* value)
     if (row < 0 || row >= kDataRowCount) {
         return;
     }
-    set_hidden(data_rows_[row], name == nullptr);
     if (!name) {
+        lv_obj_add_flag(data_rows_[row], LV_OBJ_FLAG_HIDDEN);  // no redraw if already hidden
         return;
     }
+    lv_obj_clear_flag(data_rows_[row], LV_OBJ_FLAG_HIDDEN);
     set_label_text_if_changed(data_names_[row], name);
     set_label_text_if_changed(data_values_[row], value ? value : "");
 }

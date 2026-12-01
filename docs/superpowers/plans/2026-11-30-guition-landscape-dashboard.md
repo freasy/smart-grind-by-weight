@@ -53,3 +53,9 @@ Completed (time mode): the GRIND button becomes `[ OK ]` + `[ PULSE ]`; weight m
 1. Dashboard screen + controller (left/middle/right), profile list in the middle, settings button, READY only.
 2. Grinding: graph + live data in place, GRIND/STOP/OK/PULSE, auto-switch, popups.
 3. Bench tuning (update rates, look), docs, Waveshare identity proof, submit.
+
+## Outcome (2026-12-01)
+
+- Built as planned: dashboard screen + controller, grind buttons moved into the left column, chart embedded in the Graph tab, auto-switch to Graph at grind start and back to Profiles on READY.
+- Bench findings fixed: the grind clock counted taring and settling (now starts with the motor, capped at the target in time mode); chart redraws at grind-sample rate stalled the UI and dropped events (now ~10 redraws/s, ~120 points, rows at 10 Hz). Remaining lines and a 2-px wrap were the #3 copy-back issue, fixed there.
+- Added for the time-only mode (#8): `show_scale_data_` hides graph, tab switch and weight rows.

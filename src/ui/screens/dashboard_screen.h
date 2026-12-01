@@ -32,7 +32,9 @@ public:
         void* user_data;
     };
 
-    void create(const Handlers& handlers);
+    // `show_graph` false leaves out the Profiles | Graph switch and the graph:
+    // the middle column is the profile list (no scale, no weight curve).
+    void create(const Handlers& handlers, bool show_graph);
     void show();
     void hide();
     bool is_visible() const { return visible_; }
@@ -49,7 +51,7 @@ public:
     // Middle column
     void set_middle_tab(MiddleTab tab);
     MiddleTab get_middle_tab() const { return middle_tab_; }
-    lv_obj_t* get_graph_container() const { return graph_container_; }
+    lv_obj_t* get_graph_container() const { return graph_container_; }  // null without graph
     // Recreates the profile rows; names and values hold `count` entries.
     void rebuild_profile_rows(const char* const names[], const char* const values[], int count);
     void update_profile_row(int index, const char* value, bool selected);
@@ -82,6 +84,7 @@ private:
     lv_obj_t* data_values_[kDataRowCount] = {};
     lv_obj_t* settings_button_ = nullptr;
     MiddleTab middle_tab_ = MiddleTab::PROFILES;
+    bool show_graph_ = true;
     bool visible_ = false;
 };
 

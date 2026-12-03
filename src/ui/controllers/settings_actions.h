@@ -58,6 +58,23 @@ public:
     float normal_brightness() const;
     float dimmed_brightness() const;
 
+    // Slider positions, shared by the menu and the settings page.
+    // Fresh for: one step each for 0.5, 1, 2, 3, 4, 8, 12, 24 and 48 hours.
+    static constexpr int kFreshnessStepCount = 9;
+    // Hours at a slider step (the step is clamped to the slider range).
+    static float freshness_hours_at_step(int step);
+    // Step that shows `hours`; hours between the steps show the 8 h step.
+    static int freshness_step_for_hours(float hours);
+
+    // Purge amount: the slider counts tenths of a gram.
+    static constexpr float kPurgeSliderScale = 10.0f;
+    static constexpr int kPurgeSliderMin = static_cast<int>(GRIND_PURGE_AMOUNT_MIN_G * kPurgeSliderScale + 0.5f);
+    static constexpr int kPurgeSliderMax = static_cast<int>(GRIND_PURGE_AMOUNT_MAX_G * kPurgeSliderScale + 0.5f);
+    // Slider position of an amount (amount and position clamped to their ranges).
+    static int purge_amount_to_slider(float amount_g);
+    // Amount at a slider position, clamped to GRIND_PURGE_AMOUNT_MIN_G..GRIND_PURGE_AMOUNT_MAX_G.
+    static float purge_amount_from_slider(int value);
+
 private:
     UIManager* ui_manager_;
 

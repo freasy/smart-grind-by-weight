@@ -9,6 +9,7 @@
 #include "../event_bridge_lvgl.h"
 #include "../../config/logging.h"
 #include "../components/blocking_overlay.h"
+#include "../controllers/settings_actions.h"
 #include "../ui_metrics.h"
 
 static void back_event_handler(lv_event_t * e)
@@ -448,17 +449,15 @@ void MenuScreen::create_grind_mode_page(lv_obj_t* parent) {
 
     create_description_label(parent, "Purge amount is a minimum target, not an exact goal.");
 
-    // Slider for grinder purge amount (uses kPurgeSliderScale for resolution)
-    const uint32_t slider_min_units = static_cast<uint32_t>(GRIND_PURGE_AMOUNT_MIN_G * kPurgeSliderScale + 0.5f);
-    const uint32_t slider_max_units = static_cast<uint32_t>(GRIND_PURGE_AMOUNT_MAX_G * kPurgeSliderScale + 0.5f);
+    // Slider for grinder purge amount (in tenths of a gram)
     lv_obj_t* purge_amount_row = create_slider_row(parent, "Amount", &grinder_purge_amount_label, &grinder_purge_amount_slider,
-                     lv_color_hex(THEME_COLOR_ACCENT), slider_min_units, slider_max_units);
+                     lv_color_hex(THEME_COLOR_ACCENT), SettingsActions::kPurgeSliderMin, SettingsActions::kPurgeSliderMax);
 
     create_description_label(parent, "Set how long grounds stay fresh before showing purge prompt.");
 
-    // Slider for grind freshness hours (discrete steps: 0.5, 1, 2, 3, 4, 8, 12, 24, 48)
+    // Slider for grind freshness hours (one position per step: 0.5, 1, 2, 3, 4, 8, 12, 24, 48)
     lv_obj_t* freshness_row = create_slider_row(parent, "Freshness", &grind_freshness_hours_label, &grind_freshness_hours_slider,
-                     lv_color_hex(THEME_COLOR_ACCENT), 0, 8);  // 9 positions (0-8)
+                     lv_color_hex(THEME_COLOR_ACCENT), 0, SettingsActions::kFreshnessStepCount - 1);
 
     if (is_time_only()) {
         // Everything below the Load Cell switch needs the scale
@@ -1318,14 +1317,11 @@ void MenuScreen::update_grind_mode_toggles() {
     }
 
     grinder_purge_amount_g = std::clamp(grinder_purge_amount_g, GRIND_PURGE_AMOUNT_MIN_G, GRIND_PURGE_AMOUNT_MAX_G);
-    const int slider_min_units = static_cast<int>(GRIND_PURGE_AMOUNT_MIN_G * kPurgeSliderScale + 0.5f);
-    const int slider_max_units = static_cast<int>(GRIND_PURGE_AMOUNT_MAX_G * kPurgeSliderScale + 0.5f);
 
-    // Update grinder purge amount slider using kPurgeSliderScale (0.1g resolution)
+    // Update grinder purge amount slider (0.1g resolution)
     if (grinder_purge_amount_slider) {
-        int slider_value = static_cast<int>(grinder_purge_amount_g * kPurgeSliderScale + 0.5f);
-        slider_value = std::clamp(slider_value, slider_min_units, slider_max_units);
-        lv_slider_set_value(grinder_purge_amount_slider, slider_value, LV_ANIM_OFF);
+        lv_slider_set_value(grinder_purge_amount_slider, SettingsActions::purge_amount_to_slider(grinder_purge_amount_g),
+                            LV_ANIM_OFF);
     }
 
     // Update grinder purge amount label
@@ -1340,18 +1336,9 @@ void MenuScreen::update_grind_mode_toggles() {
         }
     }
 
-    // Map hours to slider index (discrete steps: 0.5, 1, 2, 3, 4, 8, 12, 24, 48)
-    static const float freshness_steps[] = {0.5f, 1.0f, 2.0f, 3.0f, 4.0f, 8.0f, 12.0f, 24.0f, 48.0f};
-    int slider_index = 5; // Default to 8h
-    for (int i = 0; i < 9; i++) {
-        if (fabsf(freshness_hours - freshness_steps[i]) < 0.1f) {
-            slider_index = i;
-            break;
-        }
-    }
-
     if (grind_freshness_hours_slider) {
-        lv_slider_set_value(grind_freshness_hours_slider, slider_index, LV_ANIM_OFF);
+        lv_slider_set_value(grind_freshness_hours_slider, SettingsActions::freshness_step_for_hours(freshness_hours),
+                            LV_ANIM_OFF);
     }
 
     update_grind_freshness_hours_label(freshness_hours);

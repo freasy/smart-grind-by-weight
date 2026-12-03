@@ -19,6 +19,7 @@
 #include "../ui_helpers.h"
 #include "../ui_manager.h"
 #include "../screens/menu_screen.h"
+#include "settings_actions.h"
 
 MenuUIController::MenuUIController(UIManager* manager)
     : ui_manager_(manager) {}
@@ -353,10 +354,7 @@ void MenuUIController::handle_grinder_purge_amount_slider() {
     auto* slider = ui_manager_->menu_screen.get_grinder_purge_amount_slider();
     if (!slider) return;
 
-    int slider_value = lv_slider_get_value(slider);
-    float amount_g = slider_value / MenuScreen::kPurgeSliderScale;
-    if (amount_g < GRIND_PURGE_AMOUNT_MIN_G) amount_g = GRIND_PURGE_AMOUNT_MIN_G;
-    if (amount_g > GRIND_PURGE_AMOUNT_MAX_G) amount_g = GRIND_PURGE_AMOUNT_MAX_G;
+    const float amount_g = SettingsActions::purge_amount_from_slider(lv_slider_get_value(slider));
 
     // Update the label via MenuScreen method
     ui_manager_->menu_screen.update_grinder_purge_amount_label(amount_g);
@@ -368,14 +366,11 @@ void MenuUIController::handle_grinder_purge_amount_slider_released() {
     auto* slider = ui_manager_->menu_screen.get_grinder_purge_amount_slider();
     if (!slider) return;
 
-    int slider_value = lv_slider_get_value(slider);
-    float amount_g = slider_value / MenuScreen::kPurgeSliderScale;
-    if (amount_g < GRIND_PURGE_AMOUNT_MIN_G) {
-        amount_g = GRIND_PURGE_AMOUNT_MIN_G;
-        lv_slider_set_value(slider, static_cast<int>(GRIND_PURGE_AMOUNT_MIN_G * MenuScreen::kPurgeSliderScale + 0.5f), LV_ANIM_OFF);
-    } else if (amount_g > GRIND_PURGE_AMOUNT_MAX_G) {
-        amount_g = GRIND_PURGE_AMOUNT_MAX_G;
-        lv_slider_set_value(slider, static_cast<int>(GRIND_PURGE_AMOUNT_MAX_G * MenuScreen::kPurgeSliderScale + 0.5f), LV_ANIM_OFF);
+    const int slider_value = lv_slider_get_value(slider);
+    const float amount_g = SettingsActions::purge_amount_from_slider(slider_value);
+    const int clamped_value = SettingsActions::purge_amount_to_slider(amount_g);
+    if (clamped_value != slider_value) {
+        lv_slider_set_value(slider, clamped_value, LV_ANIM_OFF);  // out of range: show the clamped amount
     }
 
     ui_manager_->settings_actions().set_purge_amount(amount_g, true);
@@ -389,7 +384,8 @@ void MenuUIController::handle_grind_freshness_hours_slider() {
     if (!slider) return;
 
     // Update the label via MenuScreen method
-    ui_manager_->menu_screen.update_grind_freshness_hours_label(freshness_hours_from_slider(slider));
+    ui_manager_->menu_screen.update_grind_freshness_hours_label(
+        SettingsActions::freshness_hours_at_step(lv_slider_get_value(slider)));
 }
 
 void MenuUIController::handle_grind_freshness_hours_slider_released() {
@@ -398,18 +394,9 @@ void MenuUIController::handle_grind_freshness_hours_slider_released() {
     auto* slider = ui_manager_->menu_screen.get_grind_freshness_hours_slider();
     if (!slider) return;
 
-    const float hours = freshness_hours_from_slider(slider);
+    const float hours = SettingsActions::freshness_hours_at_step(lv_slider_get_value(slider));
     ui_manager_->settings_actions().set_freshness_hours(hours, true);
     ui_manager_->menu_screen.update_grind_freshness_hours_label(hours);
-}
-
-float MenuUIController::freshness_hours_from_slider(lv_obj_t* slider) {
-    // Map slider value to hours (discrete steps: 0.5, 1, 2, 3, 4, 8, 12, 24, 48)
-    static const float freshness_steps[] = {0.5f, 1.0f, 2.0f, 3.0f, 4.0f, 8.0f, 12.0f, 24.0f, 48.0f};
-    int slider_index = lv_slider_get_value(slider);
-    if (slider_index < 0) slider_index = 0;
-    if (slider_index > 8) slider_index = 8;
-    return freshness_steps[slider_index];
 }
 
 int MenuUIController::brightness_percent_from_slider(lv_obj_t* slider) {

@@ -4,6 +4,7 @@
 #include <Preferences.h>
 #include <esp_system.h>
 #include <algorithm>
+#include <cmath>
 #include "../../controllers/grind_controller.h"
 #include "../../controllers/grind_mode_traits.h"
 #include "../../hardware/display_orientation.h"
@@ -12,7 +13,11 @@
 
 namespace {
 constexpr float kMinBrightness = 0.15f;
-}
+
+constexpr float kFreshnessStepHours[SettingsActions::kFreshnessStepCount] = {
+    0.5f, 1.0f, 2.0f, 3.0f, 4.0f, 8.0f, 12.0f, 24.0f, 48.0f};
+constexpr int kFreshnessFallbackStep = 5;  // 8 h
+}  // namespace
 
 SettingsActions::SettingsActions(UIManager* ui)
     : ui_manager_(ui) {}
@@ -289,6 +294,29 @@ float SettingsActions::load_brightness(const char* key, float default_value) con
     prefs.end();
 
     return std::max(brightness, kMinBrightness);
+}
+
+float SettingsActions::freshness_hours_at_step(int step) {
+    return kFreshnessStepHours[std::clamp(step, 0, kFreshnessStepCount - 1)];
+}
+
+int SettingsActions::freshness_step_for_hours(float hours) {
+    for (int step = 0; step < kFreshnessStepCount; ++step) {
+        if (std::fabs(hours - kFreshnessStepHours[step]) < 0.1f) {
+            return step;
+        }
+    }
+    return kFreshnessFallbackStep;
+}
+
+int SettingsActions::purge_amount_to_slider(float amount_g) {
+    amount_g = std::clamp(amount_g, GRIND_PURGE_AMOUNT_MIN_G, GRIND_PURGE_AMOUNT_MAX_G);
+    const int value = static_cast<int>(amount_g * kPurgeSliderScale + 0.5f);
+    return std::clamp(value, kPurgeSliderMin, kPurgeSliderMax);
+}
+
+float SettingsActions::purge_amount_from_slider(int value) {
+    return std::clamp(value / kPurgeSliderScale, GRIND_PURGE_AMOUNT_MIN_G, GRIND_PURGE_AMOUNT_MAX_G);
 }
 
 void SettingsActions::request_orientation(int orientation_value, std::function<void()> on_cancel) {

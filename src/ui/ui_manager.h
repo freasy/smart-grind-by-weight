@@ -26,6 +26,7 @@
 #include "controllers/ready_controller.h"
 #include "controllers/screen_timeout_controller.h"
 #include "controllers/menu_controller.h"
+#include "controllers/settings_actions.h"
 #include "controllers/profile_editor_controller.h"
 #include "controllers/status_indicator_controller.h"
 #include "../system/state_machine.h"
@@ -67,6 +68,7 @@ class UIManager {
     friend class ScreenTimeoutController;
     friend class JogAdjustController;
     friend class ProfileEditorController;
+    friend class SettingsActions;
     
 private:
     HardwareManager* hardware_manager;
@@ -99,6 +101,7 @@ private:
     std::unique_ptr<EditUIController> edit_controller_;
     std::unique_ptr<GrindingUIController> grinding_controller_;
     std::unique_ptr<MenuUIController> menu_controller_;
+    std::unique_ptr<SettingsActions> settings_actions_;
     std::unique_ptr<ProfileEditorController> profile_editor_controller_;
     std::unique_ptr<StatusIndicatorController> status_indicator_controller_;
     std::unique_ptr<CalibrationUIController> calibration_controller_;
@@ -140,6 +143,8 @@ public:
     ProfileController* get_profile_controller() { return profile_controller; }
     HardwareManager* get_hardware_manager() { return hardware_manager; }
     GrindController* get_grind_controller() { return grind_controller; }
+    // Preference writes and side effects shared by the menu and the settings page
+    SettingsActions& settings_actions() { return *settings_actions_; }
     OtaDataExportController* get_ota_data_export_controller() { return ota_data_export_controller_.get(); }
     void set_current_tab(int tab) { current_tab = tab; }
     // The MENU tab follows the profile tabs, so its index equals the number of

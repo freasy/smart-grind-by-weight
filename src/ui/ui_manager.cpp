@@ -368,6 +368,7 @@ void UIManager::init_controllers() {
     ready_controller_ = std::make_unique<ReadyUIController>(this);
     edit_controller_ = std::make_unique<EditUIController>(this);
     grinding_controller_ = std::make_unique<GrindingUIController>(this);
+    settings_actions_ = std::make_unique<SettingsActions>(this);
     menu_controller_ = std::make_unique<MenuUIController>(this);
     profile_editor_controller_ = std::make_unique<ProfileEditorController>(this);
     status_indicator_controller_ = std::make_unique<StatusIndicatorController>(this);

@@ -58,5 +58,8 @@ private:
     void motor_timer_cb(lv_timer_t* timer);
     static void static_motor_timer_cb(lv_timer_t* timer);
     void return_to_menu();
+    static float freshness_hours_from_slider(lv_obj_t* slider);
+    // Slider percent, raised to the minimum brightness (the slider follows).
+    static int brightness_percent_from_slider(lv_obj_t* slider);
     void perform_diagnostics_reset();
 };

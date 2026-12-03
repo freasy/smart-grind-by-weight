@@ -253,25 +253,10 @@ void MenuUIController::perform_diagnostics_reset() {
 void MenuUIController::handle_ble_toggle() {
     if (!ui_manager_ || !ui_manager_->bluetooth_manager) return;
 
-    auto* ble = ui_manager_->bluetooth_manager;
-    if (ble->is_enabled()) {
-        ble->disable();
-        LOG_DEBUG_PRINTLN("Bluetooth disabled by user");
+    const bool enable = !ui_manager_->bluetooth_manager->is_enabled();
+    ui_manager_->settings_actions().set_ble_enabled(enable, [this]() {
         ui_manager_->menu_screen.update_ble_status();
-        return;
-    }
-
-    auto completion = [this]() {
-        ui_manager_->menu_screen.update_ble_status();
-    };
-
-    auto operation = [ble]() {
-        ble->enable();
-        LOG_DEBUG_PRINTLN("Bluetooth enabled by user (30 minute timeout)");
-    };
-
-    auto& overlay = BlockingOperationOverlay::getInstance();
-    overlay.show_and_execute(BlockingOperation::BLE_ENABLING, operation, completion);
+    });
 }
 
 void MenuUIController::handle_ble_startup_toggle() {
@@ -280,14 +265,7 @@ void MenuUIController::handle_ble_startup_toggle() {
     auto* toggle = ui_manager_->menu_screen.get_ble_startup_toggle();
     if (!toggle) return;
 
-    bool startup_enabled = lv_obj_has_state(toggle, LV_STATE_CHECKED);
-
-    Preferences prefs;
-    prefs.begin("bluetooth", false);
-    prefs.putBool("startup", startup_enabled);
-    prefs.end();
-
-    LOG_DEBUG_PRINTLN(startup_enabled ? "Bluetooth startup enabled" : "Bluetooth startup disabled");
+    ui_manager_->settings_actions().set_ble_startup(lv_obj_has_state(toggle, LV_STATE_CHECKED));
 }
 
 void MenuUIController::handle_logging_toggle() {
@@ -312,76 +290,30 @@ void MenuUIController::handle_grind_mode_swipe_toggle() {
     auto* toggle = ui_manager_->menu_screen.get_grind_mode_swipe_toggle();
     if (!toggle) return;
 
-    bool swipe_enabled = lv_obj_has_state(toggle, LV_STATE_CHECKED);
-
-    Preferences prefs;
-    prefs.begin("swipe", false);
-    prefs.putBool("enabled", swipe_enabled);
-    prefs.end();
-
-    LOG_DEBUG_PRINTLN(swipe_enabled ? "Grind mode swipe gestures enabled" : "Grind mode swipe gestures disabled");
+    ui_manager_->settings_actions().set_swipe(lv_obj_has_state(toggle, LV_STATE_CHECKED));
 }
 
 void MenuUIController::handle_grind_mode_radio_button() {
-    if (!ui_manager_ || !ui_manager_->profile_controller) return;
+    if (!ui_manager_) return;
 
     lv_obj_t* radio_group = ui_manager_->menu_screen.get_grind_mode_radio_group();
     if (!radio_group) return;
 
     int selected_index = radio_button_group_get_selection(radio_group);
     if (selected_index < 0) return;
-    if (ui_manager_->profile_controller->is_time_only()) {
-        return;  // no load cell: the choice is shown greyed on Time
-    }
 
-    GrindMode new_mode = (selected_index == 0) ? GrindMode::WEIGHT : GrindMode::TIME;
-    ui_manager_->profile_controller->set_grind_mode(new_mode);
-    ui_manager_->current_mode = new_mode;
-    if (ui_manager_->ready_controller_) {
-        ui_manager_->ready_controller_->refresh_profiles();
-    }
-    ui_manager_->edit_target = get_current_profile_target(*ui_manager_->profile_controller, new_mode);
-    if (ui_manager_->state_machine->is_state(UIState::EDIT)) {
-        if (ui_manager_->edit_controller_) {
-            ui_manager_->edit_controller_->update_display();
-        }
-    }
-
-    LOG_DEBUG_PRINTLN(selected_index == 0 ? "Grind mode set to WEIGHT via radio button" : "Grind mode set to TIME via radio button");
+    ui_manager_->settings_actions().set_grind_mode(selected_index == 0 ? GrindMode::WEIGHT : GrindMode::TIME);
 }
 
 void MenuUIController::handle_load_cell_toggle() {
-    if (!ui_manager_ || !ui_manager_->hardware_manager) return;
+    if (!ui_manager_) return;
 
     auto* toggle = ui_manager_->menu_screen.get_load_cell_toggle();
     if (!toggle) return;
 
     const bool installed = lv_obj_has_state(toggle, LV_STATE_CHECKED);
-    if (installed == ui_manager_->hardware_manager->has_load_cell()) {
-        return;  // back to the setting in effect
-    }
-
-    const char* message = installed
-        ? "Use the load cell again?\n\nGrinding by weight, calibration and the scale features come back."
-          "\n\nThe grinder restarts."
-        : "Switch to time-only mode?\n\nFor a grinder without a load cell: it grinds by time only, "
-          "and the scale features are turned off.\n\nThe grinder restarts.";
-    ui_manager_->show_confirmation(
-        "LOAD CELL",
-        message,
-        "RESTART",
-        lv_color_hex(THEME_COLOR_ACCENT),
-        [this, installed]() {
-            if (!ui_manager_->hardware_manager->save_load_cell_installed(installed)) {
-                return_to_menu();  // not saved: the toggle shows the setting in effect again
-                return;
-            }
-            LOG_BLE("[LOAD_CELL] Setting changed to %s, restarting\n", installed ? "installed" : "not installed");
-            delay(100);
-            esp_restart();
-        },
-        "CANCEL",
-        [this]() { return_to_menu(); });  // the menu re-syncs the toggle when shown
+    // The menu re-syncs the toggle when shown.
+    ui_manager_->settings_actions().request_load_cell_installed(installed, [this]() { return_to_menu(); });
 }
 
 void MenuUIController::handle_auto_start_toggle() {
@@ -390,18 +322,7 @@ void MenuUIController::handle_auto_start_toggle() {
     auto* toggle = ui_manager_->menu_screen.get_auto_start_toggle();
     if (!toggle) return;
 
-    bool enabled = lv_obj_has_state(toggle, LV_STATE_CHECKED);
-
-    Preferences prefs;
-    prefs.begin("autogrind", false);
-    prefs.putBool("auto_start", enabled);
-    prefs.end();
-
-    if (ui_manager_) {
-        ui_manager_->refresh_auto_action_settings();
-    }
-
-    LOG_DEBUG_PRINTLN(enabled ? "Auto-start on cup enabled" : "Auto-start on cup disabled");
+    ui_manager_->settings_actions().set_auto_start(lv_obj_has_state(toggle, LV_STATE_CHECKED));
 }
 
 void MenuUIController::handle_auto_return_toggle() {
@@ -410,18 +331,7 @@ void MenuUIController::handle_auto_return_toggle() {
     auto* toggle = ui_manager_->menu_screen.get_auto_return_toggle();
     if (!toggle) return;
 
-    bool enabled = lv_obj_has_state(toggle, LV_STATE_CHECKED);
-
-    Preferences prefs;
-    prefs.begin("autogrind", false);
-    prefs.putBool("auto_return", enabled);
-    prefs.end();
-
-    if (ui_manager_) {
-        ui_manager_->refresh_auto_action_settings();
-    }
-
-    LOG_DEBUG_PRINTLN(enabled ? "Auto return on cup removal enabled" : "Auto return on cup removal disabled");
+    ui_manager_->settings_actions().set_auto_return(lv_obj_has_state(toggle, LV_STATE_CHECKED));
 }
 
 void MenuUIController::handle_grinder_purge_mode_radio_button() {
@@ -430,15 +340,7 @@ void MenuUIController::handle_grinder_purge_mode_radio_button() {
     auto* radio_group = ui_manager_->menu_screen.get_grinder_purge_mode_radio_group();
     if (!radio_group) return;
 
-    int selected_index = radio_button_group_get_selection(radio_group);
-
-    auto* hardware = ui_manager_->get_hardware_manager();
-    Preferences* prefs = hardware ? hardware->get_preferences() : nullptr;
-    if (prefs) {
-        prefs->putInt(GrindController::PREF_KEY_GRINDER_MODE, selected_index);
-    }
-
-    LOG_DEBUG_PRINTLN(selected_index == 0 ? "Grinder purge mode: Prime (keep coffee)" : "Grinder purge mode: Purge (discard grinds)");
+    ui_manager_->settings_actions().set_purge_mode(radio_button_group_get_selection(radio_group));
 }
 
 void MenuUIController::handle_grinder_purge_amount_slider() {
@@ -472,16 +374,7 @@ void MenuUIController::handle_grinder_purge_amount_slider_released() {
         lv_slider_set_value(slider, static_cast<int>(GRIND_PURGE_AMOUNT_MAX_G * MenuScreen::kPurgeSliderScale + 0.5f), LV_ANIM_OFF);
     }
 
-    auto* hardware = ui_manager_->get_hardware_manager();
-    Preferences* prefs = hardware ? hardware->get_preferences() : nullptr;
-    if (prefs) {
-        prefs->putFloat(GrindController::PREF_KEY_GRINDER_AMOUNT_G, amount_g);
-    }
-
-    LOG_DEBUG_PRINT("Grinder purge amount set to: ");
-    LOG_DEBUG_PRINT(amount_g);
-    LOG_DEBUG_PRINTLN("g");
-
+    ui_manager_->settings_actions().set_purge_amount(amount_g, true);
     ui_manager_->menu_screen.update_grinder_purge_amount_label(amount_g);
 }
 
@@ -491,15 +384,8 @@ void MenuUIController::handle_grind_freshness_hours_slider() {
     auto* slider = ui_manager_->menu_screen.get_grind_freshness_hours_slider();
     if (!slider) return;
 
-    // Map slider value to hours (discrete steps: 0.5, 1, 2, 3, 4, 8, 12, 24, 48)
-    static const float freshness_steps[] = {0.5f, 1.0f, 2.0f, 3.0f, 4.0f, 8.0f, 12.0f, 24.0f, 48.0f};
-    int slider_index = lv_slider_get_value(slider);
-    if (slider_index < 0) slider_index = 0;
-    if (slider_index > 8) slider_index = 8;
-    float hours = freshness_steps[slider_index];
-
     // Update the label via MenuScreen method
-    ui_manager_->menu_screen.update_grind_freshness_hours_label(hours);
+    ui_manager_->menu_screen.update_grind_freshness_hours_label(freshness_hours_from_slider(slider));
 }
 
 void MenuUIController::handle_grind_freshness_hours_slider_released() {
@@ -508,24 +394,27 @@ void MenuUIController::handle_grind_freshness_hours_slider_released() {
     auto* slider = ui_manager_->menu_screen.get_grind_freshness_hours_slider();
     if (!slider) return;
 
+    const float hours = freshness_hours_from_slider(slider);
+    ui_manager_->settings_actions().set_freshness_hours(hours, true);
+    ui_manager_->menu_screen.update_grind_freshness_hours_label(hours);
+}
+
+float MenuUIController::freshness_hours_from_slider(lv_obj_t* slider) {
     // Map slider value to hours (discrete steps: 0.5, 1, 2, 3, 4, 8, 12, 24, 48)
     static const float freshness_steps[] = {0.5f, 1.0f, 2.0f, 3.0f, 4.0f, 8.0f, 12.0f, 24.0f, 48.0f};
     int slider_index = lv_slider_get_value(slider);
     if (slider_index < 0) slider_index = 0;
     if (slider_index > 8) slider_index = 8;
-    float hours = freshness_steps[slider_index];
+    return freshness_steps[slider_index];
+}
 
-    auto* hardware = ui_manager_->get_hardware_manager();
-    Preferences* prefs = hardware ? hardware->get_preferences() : nullptr;
-    if (prefs) {
-        prefs->putFloat(GrindController::PREF_KEY_GRIND_FRESHNESS_HOURS, hours);
+int MenuUIController::brightness_percent_from_slider(lv_obj_t* slider) {
+    int brightness_percent = lv_slider_get_value(slider);
+    if (brightness_percent < HW_DISPLAY_MINIMAL_BRIGHTNESS_PERCENT) {
+        brightness_percent = HW_DISPLAY_MINIMAL_BRIGHTNESS_PERCENT;
+        lv_slider_set_value(slider, brightness_percent, LV_ANIM_OFF);
     }
-
-    LOG_DEBUG_PRINT("Grind freshness hours set to: ");
-    LOG_DEBUG_PRINT(hours);
-    LOG_DEBUG_PRINTLN("h");
-
-    ui_manager_->menu_screen.update_grind_freshness_hours_label(hours);
+    return brightness_percent;
 }
 
 void MenuUIController::handle_brightness_normal_slider() {
@@ -534,33 +423,16 @@ void MenuUIController::handle_brightness_normal_slider() {
     auto* slider = ui_manager_->menu_screen.get_brightness_normal_slider();
     if (!slider) return;
 
-    int brightness_percent = lv_slider_get_value(slider);
-    if (brightness_percent < HW_DISPLAY_MINIMAL_BRIGHTNESS_PERCENT) {
-        brightness_percent = HW_DISPLAY_MINIMAL_BRIGHTNESS_PERCENT;
-        lv_slider_set_value(slider, brightness_percent, LV_ANIM_OFF);
-    }
-    float brightness = brightness_percent / 100.0f;
-
-    ui_manager_->get_hardware_manager()->get_display()->set_brightness(brightness);
+    const int brightness_percent = brightness_percent_from_slider(slider);
+    ui_manager_->settings_actions().set_brightness_normal(brightness_percent / 100.0f, false);
     ui_manager_->menu_screen.update_brightness_labels(brightness_percent, -1);
-    LOG_DEBUG_PRINTF("Normal brightness set to %d%% (%.2f)\n", brightness_percent, brightness);
 }
 
 void MenuUIController::handle_brightness_normal_slider_released() {
     auto* slider = ui_manager_->menu_screen.get_brightness_normal_slider();
     if (!slider) return;
 
-    int brightness_percent = lv_slider_get_value(slider);
-    if (brightness_percent < HW_DISPLAY_MINIMAL_BRIGHTNESS_PERCENT) {
-        brightness_percent = HW_DISPLAY_MINIMAL_BRIGHTNESS_PERCENT;
-        lv_slider_set_value(slider, brightness_percent, LV_ANIM_OFF);
-    }
-    float brightness = brightness_percent / 100.0f;
-
-    Preferences prefs;
-    prefs.begin("brightness", false);
-    prefs.putFloat("normal", brightness);
-    prefs.end();
+    ui_manager_->settings_actions().set_brightness_normal(brightness_percent_from_slider(slider) / 100.0f, true);
 }
 
 void MenuUIController::handle_brightness_screensaver_slider() {
@@ -569,37 +441,16 @@ void MenuUIController::handle_brightness_screensaver_slider() {
     auto* slider = ui_manager_->menu_screen.get_brightness_screensaver_slider();
     if (!slider) return;
 
-    int brightness_percent = lv_slider_get_value(slider);
-    if (brightness_percent < HW_DISPLAY_MINIMAL_BRIGHTNESS_PERCENT) {
-        brightness_percent = HW_DISPLAY_MINIMAL_BRIGHTNESS_PERCENT;
-        lv_slider_set_value(slider, brightness_percent, LV_ANIM_OFF);
-    }
-    float brightness = brightness_percent / 100.0f;
-
-    ui_manager_->get_hardware_manager()->get_display()->set_brightness(brightness);
+    const int brightness_percent = brightness_percent_from_slider(slider);
+    ui_manager_->settings_actions().set_brightness_dimmed(brightness_percent / 100.0f, false);
     ui_manager_->menu_screen.update_brightness_labels(-1, brightness_percent);
-    LOG_DEBUG_PRINTF("Screensaver brightness set to %d%% (%.2f)\n", brightness_percent, brightness);
 }
 
 void MenuUIController::handle_brightness_screensaver_slider_released() {
     auto* slider = ui_manager_->menu_screen.get_brightness_screensaver_slider();
     if (!slider) return;
 
-    int brightness_percent = lv_slider_get_value(slider);
-    if (brightness_percent < HW_DISPLAY_MINIMAL_BRIGHTNESS_PERCENT) {
-        brightness_percent = HW_DISPLAY_MINIMAL_BRIGHTNESS_PERCENT;
-        lv_slider_set_value(slider, brightness_percent, LV_ANIM_OFF);
-    }
-    float brightness = brightness_percent / 100.0f;
-
-    Preferences prefs;
-    prefs.begin("brightness", false);
-    prefs.putFloat("screensaver", brightness);
-    prefs.end();
-
-    float normal = get_normal_brightness();
-    ui_manager_->get_hardware_manager()->get_display()->set_brightness(normal);
-    LOG_DEBUG_PRINTF("Touch released - restored normal brightness to %.2f\n", normal);
+    ui_manager_->settings_actions().set_brightness_dimmed(brightness_percent_from_slider(slider) / 100.0f, true);
 }
 
 void MenuUIController::perform_factory_reset() {
@@ -671,35 +522,11 @@ void MenuUIController::return_to_menu() {
 }
 
 float MenuUIController::get_normal_brightness() const {
-    if (!ui_manager_ || !ui_manager_->hardware_manager) {
-        return USER_SCREEN_BRIGHTNESS_NORMAL;
-    }
-
-    Preferences prefs;
-    prefs.begin("brightness", true);
-    float brightness = prefs.getFloat("normal", USER_SCREEN_BRIGHTNESS_NORMAL);
-    prefs.end();
-
-    if (brightness < 0.15f) {
-        brightness = 0.15f;
-    }
-    return brightness;
+    return ui_manager_ ? ui_manager_->settings_actions().normal_brightness() : USER_SCREEN_BRIGHTNESS_NORMAL;
 }
 
 float MenuUIController::get_screensaver_brightness() const {
-    if (!ui_manager_ || !ui_manager_->hardware_manager) {
-        return USER_SCREEN_BRIGHTNESS_DIMMED;
-    }
-
-    Preferences prefs;
-    prefs.begin("brightness", true);
-    float brightness = prefs.getFloat("screensaver", USER_SCREEN_BRIGHTNESS_DIMMED);
-    prefs.end();
-
-    if (brightness < 0.15f) {
-        brightness = 0.15f;
-    }
-    return brightness;
+    return ui_manager_ ? ui_manager_->settings_actions().dimmed_brightness() : USER_SCREEN_BRIGHTNESS_DIMMED;
 }
 
 #if HW_DISPLAY_SUPPORTS_ORIENTATION
@@ -707,38 +534,13 @@ void MenuUIController::handle_display_orientation_radio_button() {
     if (!ui_manager_) return;
 
     auto* radio_group = ui_manager_->menu_screen.get_display_orientation_radio_group();
-    auto* hardware = ui_manager_->get_hardware_manager();
-    if (!radio_group || !hardware) return;
+    if (!radio_group) return;
 
     const int selected = radio_button_group_get_selection(radio_group);
-    if (selected < 0 || selected >= kDisplayOrientationCount) return;
-    const DisplayOrientation orientation = static_cast<DisplayOrientation>(selected);
-    DisplayManager* display = hardware->get_display();
-
-    if (!display->orientation_change_needs_restart(orientation)) {
-        // 180° flip: same layout, applied immediately.
-        save_display_orientation(orientation);
-        display->set_orientation(orientation);
-        return;
-    }
-
-    // Portrait <-> landscape changes the UI size, which is fixed at boot.
-    ui_manager_->show_confirmation(
-        "Restart",
-        "Switching between portrait and landscape restarts the grinder.",
-        "RESTART",
-        lv_color_hex(THEME_COLOR_ACCENT),
-        [orientation]() {
-            save_display_orientation(orientation);
-            LOG_BLE("[DISPLAY] Restarting to apply orientation %u\n", static_cast<unsigned>(orientation));
-            delay(100);
-            esp_restart();
-        },
-        "CANCEL",
-        [this]() {
-            // Keep the current orientation selected.
-            ui_manager_->menu_screen.update_display_orientation();
-        });
+    // On cancel keep the current orientation selected.
+    ui_manager_->settings_actions().request_orientation(selected, [this]() {
+        ui_manager_->menu_screen.update_display_orientation();
+    });
 }
 #endif
 

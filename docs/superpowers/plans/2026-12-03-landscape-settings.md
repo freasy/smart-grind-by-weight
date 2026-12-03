@@ -25,7 +25,7 @@
 1. A setting changed on the new page must show the new value in the portrait menu after a rotation, and vice versa (both read the same preferences): Task 5 bench step.
 2. Load cell / orientation changes must still ask to restart and only save on confirm; cancel must return to the settings page, not the menu list: Task 2 routing + Task 5 bench step.
 3. Time-only mode: every control the menu greys is greyed here too, with one hint line: Task 3 + Task 5.
-4. Every bar button returns to the settings page (Back on the sub-page, end of calibration, autotune, motor test, profile edit): Task 2 + Task 5.
+4. Every bar button returns to the settings page (Back on the sub-page, end of calibration, autotune, motor test; profile edit returns to the profile page, whose list Back leads to the settings page): Task 2 + Task 5.
 5. The screensaver may start on the settings page, and its waking touch must not change a setting: Task 2 (allowed states) + Task 5.
 
 ---
@@ -97,7 +97,7 @@
   - every control: change it, restart, value kept; rotate to portrait: menu shows the same values;
   - load cell and orientation: restart dialog; cancel returns to the page with the old value;
   - time-only: the menu's greyed controls greyed here, one hint line;
-  - each bar button opens its page or tool and returns to the settings page (Back, end of calibration/autotune/motor test, profile edit);
+  - each bar button opens its page or tool and returns to the settings page (Back, end of calibration/autotune/motor test; profile edit returns to the profile page, Back from the Profiles list to the settings page);
   - Done → dashboard; screensaver over the page, waking touch changes nothing;
   - no scrolling; a control change does not redraw the whole screen (log or visual).
 - [ ] **Step 3:** Commit docs (with OK); submit for fullstack's review.

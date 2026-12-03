@@ -86,7 +86,7 @@ Bottom bar: Scale, Calibrate, Tune Pulses, Motor Test, Profiles, Diagnostics, Sy
 - **Sizes follow the constraints, not the mockup's drawing:** text ≥ 15 px (headers included), touch targets ≥ 44 px (enlarge the touch area of switches drawn smaller), orientation buttons ≥ 44 px tall.
 - **Time-only mode greys exactly what the menu greys** (also Swipe and Fresh for), with one "Needs a load cell" hint line on the page instead of one per column, so nothing scrolls.
 - The Swipe switch stays although the landscape dashboard has no swipe: it applies once the panel is turned to portrait.
-- Every hard-coded return to the menu (calibration, autotune, motor test, confirm cancels, `begin_profile_edit(..., UIState::MENU)`, `ScreenTimeoutController::screensaver_allowed()`) must route back to the settings page when it was opened from there.
+- Every hard-coded return to the menu (calibration, autotune, motor test, confirm cancels, `ScreenTimeoutController::screensaver_allowed()`) must route back to the settings page when it was opened from there. Profile editing is the exception (decided during implementation): the EDIT screen returns to the profile page as today, and the Profiles list's Back leads to the settings page.
 
 ## Left to the builder
 

@@ -462,6 +462,17 @@ During Grinding:
     \-- CONTINUE button
 ```
 
+**Guition test bench in landscape:** the dashboard's **Settings** button opens one settings page instead of the menu list, with every setting on it and no scrolling:
+
+| Column | Settings |
+|---|---|
+| Grind | Load cell installed, Mode (Weight / Time), Swipe; Automation: Start on cup, Return on removal |
+| Purge | Grounds (Keep / Remove), Amount, Fresh for |
+| Display | Brightness, Dimmed, Orientation (Landscape, Portrait, Landscape 180°, Portrait 180°) |
+| Bluetooth | On, At startup, status line (connection, auto-off time) |
+
+The bar at the bottom opens Scale, Calibrate, Tune Pulses, Motor Test, Profiles, Diagnostics, System Info, Logs & Data and Stats; Back (or the end of a tool) returns to the settings page, **Done** to the dashboard. Without a load cell the load-cell controls are greyed as in the menu and the title bar says "Needs a load cell". The Logging switch stays on Logs & Data. In portrait and on the Waveshare the menu above is unchanged.
+
 ---
 
 ## ⚡ Automated Grind Flow

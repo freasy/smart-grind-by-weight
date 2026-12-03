@@ -65,6 +65,8 @@ public:
     void show_values(const SettingsSnapshot& values);
     // Bluetooth status under the switches; may hold a line break.
     void set_ble_status(const char* text);
+    // Bluetooth "On" switch, e.g. after the 30-minute timer turned Bluetooth off.
+    void set_ble_enabled(bool enabled);
 
     // Value labels next to the sliders, for live updates while dragging.
     void update_purge_amount_label(float amount_g);

@@ -554,6 +554,10 @@ void SettingsScreen::set_ble_status(const char* text) {
     set_label_text_if_changed(widgets_.ble_status, text ? text : "");
 }
 
+void SettingsScreen::set_ble_enabled(bool enabled) {
+    set_switch(widgets_.ble_switch, enabled);
+}
+
 void SettingsScreen::update_purge_amount_label(float amount_g) {
     char text[16];
     std::snprintf(text, sizeof(text), "%.1f g", amount_g);

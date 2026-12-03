@@ -5,6 +5,7 @@
 #include <esp_system.h>
 #include <algorithm>
 #include <cmath>
+#include "../../bluetooth/manager.h"
 #include "../../controllers/grind_controller.h"
 #include "../../controllers/grind_mode_traits.h"
 #include "../../hardware/display_orientation.h"
@@ -281,6 +282,18 @@ float SettingsActions::normal_brightness() const {
 
 float SettingsActions::dimmed_brightness() const {
     return load_brightness("screensaver", USER_SCREEN_BRIGHTNESS_DIMMED);
+}
+
+BluetoothStatus SettingsActions::bluetooth_status(const BluetoothManager* ble) {
+    BluetoothStatus status;
+    if (!ble || !ble->is_enabled()) {
+        return status;
+    }
+    constexpr unsigned long kMsPerMinute = 60UL * 1000UL;
+    status.enabled = true;
+    status.link = ble->is_connected() ? "Connected" : "Advertising";
+    status.minutes_left = ble->get_bluetooth_timeout_remaining_ms() / kMsPerMinute;
+    return status;
 }
 
 float SettingsActions::load_brightness(const char* key, float default_value) const {

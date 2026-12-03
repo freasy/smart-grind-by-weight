@@ -173,7 +173,15 @@ void UIManager::update() {
                 menu_controller_->update();
             }
             break;
-            
+
+#if HW_DISPLAY_NATIVE_LAYOUT
+        case UIState::SETTINGS:
+            if (settings_controller_) {
+                settings_controller_->update();
+            }
+            break;
+#endif
+
         case UIState::CALIBRATION:
             if (calibration_controller_) {
                 calibration_controller_->update();
@@ -265,7 +273,7 @@ void UIManager::switch_to_state(UIState new_state) {
             break;
 
         case UIState::SETTINGS:
-            // SettingsUIController shows its page here (Task 4); nothing is shown until then.
+            // SettingsUIController builds its page (below); every screen above stays hidden.
             break;
 
         case UIState::CALIBRATION: {
@@ -331,6 +339,10 @@ void UIManager::switch_to_state(UIState new_state) {
     if (dashboard_controller_) {
         dashboard_controller_->on_state_changed(new_state);
     }
+    // The settings page exists only while SETTINGS shows.
+    if (settings_controller_) {
+        settings_controller_->on_state_changed(new_state);
+    }
 #endif
 
     if (grinding_controller_) {
@@ -386,6 +398,7 @@ void UIManager::init_controllers() {
 #if HW_DISPLAY_NATIVE_LAYOUT
     if (UI_IS_LANDSCAPE()) {
         dashboard_controller_ = std::make_unique<DashboardUIController>(this);
+        settings_controller_ = std::make_unique<SettingsUIController>(this);
     }
 #endif
 

@@ -114,6 +114,9 @@ public:
     // Makes `page` the first page of the menu, so its header back button is the root back
     // (EventType::MENU_BACK) and leaves the menu in one step.
     void open_page(MenuPage page);
+    // Leaves the menu without a page (and history). Showing the menu then refreshes
+    // nothing that was open before; open_page() follows.
+    void close_page();
     void update_info(const WeightSensor* weight_sensor, unsigned long uptime_ms, size_t free_heap);
     void update_diagnostics(WeightSensor* weight_sensor);
     void update_ble_status();

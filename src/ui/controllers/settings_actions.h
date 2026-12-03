@@ -4,6 +4,14 @@
 #include "../../controllers/grind_mode.h"
 
 class UIManager;
+class BluetoothManager;
+
+// Bluetooth state behind the status texts of the menu and the settings page.
+struct BluetoothStatus {
+    bool enabled = false;
+    const char* link = "";  // "Connected" or "Advertising" while enabled
+    unsigned long minutes_left = 0;  // until the automatic switch-off
+};
 
 // Everything a setting does besides moving a widget: the preference it writes
 // and its side effects (BLE timer, brightness preview, restart dialogs,
@@ -57,6 +65,9 @@ public:
     // Saved brightness (never below the minimum), defaults without hardware.
     float normal_brightness() const;
     float dimmed_brightness() const;
+
+    // Link state and switch-off timer; disabled without a manager.
+    static BluetoothStatus bluetooth_status(const BluetoothManager* ble);
 
     // Slider positions, shared by the menu and the settings page.
     // Fresh for: one step each for 0.5, 1, 2, 3, 4, 8, 12, 24 and 48 hours.

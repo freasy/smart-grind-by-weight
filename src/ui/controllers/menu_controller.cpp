@@ -110,7 +110,7 @@ void MenuUIController::handle_reset() {
         lv_color_hex(THEME_COLOR_ERROR),
         [this]() { perform_factory_reset(); },
         "CANCEL",
-        [this]() { return_to_menu(); }
+        [this]() { return_to_menu_page(); }
     );
 }
 
@@ -127,13 +127,14 @@ void MenuUIController::handle_purge() {
         lv_color_hex(THEME_COLOR_ERROR),
         [this]() { execute_purge_operation(); },
         "CANCEL",
-        [this]() { return_to_menu(); }
+        [this]() { return_to_menu_page(); }
     );
 }
 
 void MenuUIController::handle_motor_test() {
     if (!ui_manager_) return;
 
+    motor_test_origin_ = ui_manager_->state_machine->get_current_state();
     ui_manager_->show_confirmation(
         "MOTOR TEST",
         "Motor will be engaged for 1 second."
@@ -143,7 +144,7 @@ void MenuUIController::handle_motor_test() {
         lv_color_hex(THEME_COLOR_SUCCESS),
         [this]() { run_motor_test(); },
         "CANCEL",
-        [this]() { return_to_menu(); }
+        [this]() { return_to_settings_home(); }
     );
 }
 
@@ -199,7 +200,7 @@ void MenuUIController::handle_autotune() {
             lv_color_hex(THEME_COLOR_ACCENT),
             [autotune_controller]() { autotune_controller->confirm_and_begin(); },
             "CANCEL",
-            [this]() { return_to_menu(); }
+            [this]() { return_to_settings_home(); }
         );
     }
 }
@@ -229,7 +230,7 @@ void MenuUIController::handle_diagnostics_reset() {
         lv_color_hex(THEME_COLOR_WARNING),
         [this]() { perform_diagnostics_reset(); },
         "CANCEL",
-        [this]() { return_to_menu(); }
+        [this]() { return_to_menu_page(); }
     );
 }
 
@@ -318,7 +319,7 @@ void MenuUIController::handle_load_cell_toggle() {
 
     const bool installed = lv_obj_has_state(toggle, LV_STATE_CHECKED);
     // The menu re-syncs the toggle when shown.
-    ui_manager_->settings_actions().request_load_cell_installed(installed, [this]() { return_to_menu(); });
+    ui_manager_->settings_actions().request_load_cell_installed(installed, [this]() { return_to_menu_page(); });
 }
 
 void MenuUIController::handle_auto_start_toggle() {
@@ -467,7 +468,7 @@ void MenuUIController::execute_purge_operation() {
     if (!ui_manager_) return;
 
     auto completion = [this]() {
-        return_to_menu();
+        return_to_menu_page();
         ui_manager_->menu_screen.refresh_statistics(false);
     };
 
@@ -506,10 +507,16 @@ void MenuUIController::run_motor_test() {
     }
 }
 
-void MenuUIController::return_to_menu() {
+void MenuUIController::return_to_settings_home() {
     if (!ui_manager_) return;
     ui_manager_->set_current_tab(ui_manager_->menu_tab_index());
     ui_manager_->switch_to_state(ui_manager_->settings_home_state());
+}
+
+void MenuUIController::return_to_menu_page() {
+    if (!ui_manager_) return;
+    ui_manager_->set_current_tab(ui_manager_->menu_tab_index());
+    ui_manager_->switch_to_state(UIState::MENU);  // the menu still shows the page
 }
 
 float MenuUIController::get_normal_brightness() const {
@@ -547,6 +554,9 @@ void MenuUIController::motor_timer_cb(lv_timer_t* timer) {
         return;
     }
 
+    // The 1 s test pulse has ended on its own timer by now. This also clears the
+    // pulse's flags, which a grind started meanwhile waits for before it starts
+    // the motor (it checks Grinder::is_grinding()), so it runs in every state.
     auto* grinder = ui_manager_->get_hardware_manager()->get_grinder();
     if (grinder && !grinder->is_pulse_complete()) {
         grinder->stop();
@@ -554,7 +564,12 @@ void MenuUIController::motor_timer_cb(lv_timer_t* timer) {
 
     stop_motor_timer();
     ui_manager_->set_motor_test_running(false);
-    return_to_menu();
+
+    // Shown again where the test ran; a user who has moved on stays where they are.
+    if (ui_manager_->state_machine->is_state(motor_test_origin_)) {
+        ui_manager_->set_current_tab(ui_manager_->menu_tab_index());
+        ui_manager_->switch_to_state(motor_test_origin_);
+    }
 }
 
 void MenuUIController::static_motor_timer_cb(lv_timer_t* timer) {

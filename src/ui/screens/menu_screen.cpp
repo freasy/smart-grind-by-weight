@@ -722,10 +722,17 @@ void MenuScreen::open_page(MenuPage page) {
         return;
     }
 
-    // NULL clears the page history, so the new page is the root. Setting a page sends
-    // VALUE_CHANGED, which refreshes statistics, starts the scale and builds the profile list.
-    lv_menu_set_page(menu, nullptr);
+    // Without a page the history is empty, so the new page is the root. Setting a page
+    // sends VALUE_CHANGED, which refreshes statistics (only while the menu is visible),
+    // starts the scale and builds the profile list; the empty step refreshes nothing.
+    close_page();
     lv_menu_set_page(menu, target);
+}
+
+void MenuScreen::close_page() {
+    if (menu) {
+        lv_menu_set_page(menu, nullptr);
+    }
 }
 
 void MenuScreen::update_info(const WeightSensor* weight_sensor, unsigned long uptime_ms, size_t free_heap) {
@@ -843,28 +850,24 @@ void MenuScreen::update_diagnostics(WeightSensor* weight_sensor) {
 
 void MenuScreen::update_ble_status() {
     if (!visible || !bluetooth_manager) return;
-    
+
+    const BluetoothStatus status = SettingsActions::bluetooth_status(bluetooth_manager);
+
     // Update toggle state
-    if (bluetooth_manager->is_enabled()) {
+    if (status.enabled) {
         lv_obj_add_state(ble_toggle, LV_STATE_CHECKED);
     } else {
         lv_obj_clear_state(ble_toggle, LV_STATE_CHECKED);
     }
-    
+
     // Update status text
-    if (bluetooth_manager->is_enabled()) {
-        if (bluetooth_manager->is_connected()) {
-            lv_label_set_text(ble_status_label, "Connected");
-        } else {
-            lv_label_set_text(ble_status_label, "Advertising");
-        }
+    if (status.enabled) {
+        lv_label_set_text(ble_status_label, status.link);
         lv_obj_clear_flag(ble_status_label, LV_OBJ_FLAG_HIDDEN);
-        
+
         // Show remaining time
-        unsigned long remaining_ms = bluetooth_manager->get_bluetooth_timeout_remaining_ms();
-        unsigned long remaining_min = remaining_ms / (60 * 1000);
         char timer_text[64];
-        snprintf(timer_text, sizeof(timer_text), "Auto-disable in: %lu min", remaining_min);
+        snprintf(timer_text, sizeof(timer_text), "Auto-disable in: %lu min", status.minutes_left);
         lv_label_set_text(ble_timer_label, timer_text);
         lv_obj_clear_flag(ble_timer_label, LV_OBJ_FLAG_HIDDEN);
     } else {

@@ -40,6 +40,7 @@
 #if HW_DISPLAY_NATIVE_LAYOUT
 #include "screens/dashboard_screen.h"
 #include "controllers/dashboard_controller.h"
+#include "controllers/settings_controller.h"
 #endif
 
 /*
@@ -193,9 +194,12 @@ private:
 
 #if HW_DISPLAY_NATIVE_LAYOUT
     // Landscape dashboard on the big display (replaces the ready and grinding
-    // screens); only created when the display is landscape at boot.
+    // screens) and its one-page settings (UIState::SETTINGS, replaces the
+    // menu's settings); only created when the display is landscape at boot.
     friend class DashboardUIController;
+    friend class SettingsUIController;
     std::unique_ptr<DashboardUIController> dashboard_controller_;
+    std::unique_ptr<SettingsUIController> settings_controller_;
 
 public:
     DashboardScreen dashboard_screen;
@@ -205,12 +209,8 @@ public:
     bool is_dashboard_active() const { return false; }
 #endif
 
-    // Landscape settings page: false until SettingsUIController exists (Task 4 flips it),
-    // so the dashboard's Settings button keeps opening the menu meanwhile.
-    static constexpr bool kLandscapeSettingsPage = false;
-
     // Where "back to the settings" leads: the settings page in landscape, else the menu.
     UIState settings_home_state() const {
-        return (is_dashboard_active() && kLandscapeSettingsPage) ? UIState::SETTINGS : UIState::MENU;
+        return is_dashboard_active() ? UIState::SETTINGS : UIState::MENU;
     }
 };

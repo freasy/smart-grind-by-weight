@@ -2,6 +2,7 @@
 #include <lvgl.h>
 #include "../../config/constants.h"
 #include "../../hardware/display_orientation.h"
+#include "../../system/state_machine.h"
 
 class UIManager;
 
@@ -50,6 +51,9 @@ public:
 private:
     UIManager* ui_manager_;
     lv_timer_t* motor_timer_{};
+    // Where the Motor Test was started (MENU, or SETTINGS on the landscape page);
+    // its end returns there only while the UI is still on it.
+    UIState motor_test_origin_ = UIState::MENU;
 
     void perform_factory_reset();
     void execute_purge_operation();
@@ -57,7 +61,12 @@ private:
     void stop_motor_timer();
     void motor_timer_cb(lv_timer_t* timer);
     static void static_motor_timer_cb(lv_timer_t* timer);
-    void return_to_menu();
+    // Back to where the tools are opened from (Motor Test and Tune Pulses
+    // cancels): the settings page in landscape, else the menu.
+    void return_to_settings_home();
+    // Back to the menu page a dialog was opened from (Logs & Data, Diagnostics,
+    // Grind Settings): the menu keeps its page while the dialog shows.
+    void return_to_menu_page();
     // Slider percent, raised to the minimum brightness (the slider follows).
     static int brightness_percent_from_slider(lv_obj_t* slider);
     void perform_diagnostics_reset();

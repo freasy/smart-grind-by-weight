@@ -229,6 +229,21 @@ Why 40 %: the supply mainly delivers current while the output is on, roughly dut
 
 ---
 
+## 🔩 Motor Test Jig (STM32G431)
+
+`bench/stm32g431-motor-test/` is a separate PlatformIO project for a WeAct STM32G431 core board: it drives the K6 station motor through the DFRobot DRI0042 with the same sequence as the grinder firmware (soft start, brake), and lets you change start duty, ramp time, PWM frequency and direction from a USB serial console. Use it to find the ramp values a motor and power supply need before they go onto the Guition. The grinder firmware does not use it, and it builds in the normal `~/.platformio`.
+
+```bash
+cd bench/stm32g431-motor-test
+pio run -t upload        # USB DFU; first flash: hold BOOT0, tap NRST, release BOOT0
+pio device monitor       # console: run, stop, pulse <ms>, start <%>, ramp <ms>, ...
+pio test -e native       # host tests
+```
+
+Wiring (PWM → B7, IN1 → B9, IN2 → B5, COM → GND), the command list and the safety behaviour are in [its README](../bench/stm32g431-motor-test/README.md).
+
+---
+
 ## 🚀 Building & Flashing
 
 ### Development Platform

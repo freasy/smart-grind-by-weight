@@ -24,6 +24,13 @@ void style_profile_name_label(lv_obj_t* label);
 // load cell in time-only mode): half opacity, and neither it nor any child
 // reacts to touch.
 void style_as_unavailable(lv_obj_t* object);
+#if HW_DISPLAY_NATIVE_LAYOUT
+// The same look, with the half opacity from one shared constant style instead
+// of a local style property: no per-object style allocation, for pages that
+// are built every time they open (on the Guition such small blocks take
+// internal RAM). Only the landscape settings page uses it.
+void style_as_unavailable_shared(lv_obj_t* object);
+#endif
 
 lv_obj_t* create_dual_button_row(lv_obj_t* parent, lv_obj_t** left_button, lv_obj_t** right_button, 
                                 const char* left_name, const char* right_name, 

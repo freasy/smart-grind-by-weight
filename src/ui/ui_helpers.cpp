@@ -77,6 +77,11 @@ void disable_recursively(lv_obj_t* object) {
         disable_recursively(lv_obj_get_child(object, i));
     }
 }
+
+#if HW_DISPLAY_NATIVE_LAYOUT
+constexpr lv_style_const_prop_t kUnavailableProps[] = {LV_STYLE_CONST_OPA(LV_OPA_50), LV_STYLE_CONST_PROPS_END};
+LV_STYLE_CONST_INIT(kUnavailableStyle, kUnavailableProps);
+#endif
 }  // namespace
 
 void style_as_unavailable(lv_obj_t* object) {
@@ -86,6 +91,16 @@ void style_as_unavailable(lv_obj_t* object) {
     lv_obj_set_style_opa(object, LV_OPA_50, 0);
     disable_recursively(object);
 }
+
+#if HW_DISPLAY_NATIVE_LAYOUT
+void style_as_unavailable_shared(lv_obj_t* object) {
+    if (!object) {
+        return;
+    }
+    lv_obj_add_style(object, &kUnavailableStyle, 0);
+    disable_recursively(object);
+}
+#endif
 
 lv_obj_t* create_profile_label(lv_obj_t* parent, lv_obj_t** profile_label, lv_obj_t** weight_label){
     lv_obj_t* label_container = lv_obj_create(parent);

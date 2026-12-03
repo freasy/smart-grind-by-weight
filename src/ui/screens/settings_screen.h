@@ -6,15 +6,18 @@
 #include "../../controllers/grind_mode.h"
 #include "../controllers/settings_actions.h"
 
-// Input callbacks of the settings page, wired once by SettingsScreen::create().
-// Each gets `user_data` as event user data; a null callback is not registered.
+// Input callbacks of the settings page. Each gets `user_data` as event user
+// data; a null callback is never called.
 //   switches, segmented controls: LV_EVENT_VALUE_CHANGED
 //   sliders: LV_EVENT_VALUE_CHANGED while dragging and LV_EVENT_RELEASED at the
 //            end (tell them apart with lv_event_get_code)
 //   bar buttons and Done: LV_EVENT_CLICKED
-// The event target of a segmented control (grind mode, purge mode, orientation)
-// is the control; read the choice with SettingsScreen::selected_*(). It only
-// reports a change: tapping the selected option sends nothing.
+// The page passes all its input up to one event callback on its root (event
+// bubbling, no LVGL event registration per control), so the control is
+// lv_event_get_target_obj(e), not the current target. For a segmented control
+// (grind mode, purge mode, orientation) the target is the control; read the
+// choice with SettingsScreen::selected_*(). It only reports a change: tapping
+// the selected option sends nothing.
 struct SettingsScreenHandlers {
     lv_event_cb_t on_load_cell_changed = nullptr;
     lv_event_cb_t on_grind_mode_changed = nullptr;
@@ -50,6 +53,8 @@ struct SettingsScreenHandlers {
 // and a bar with the menu's tools and info pages at the bottom.
 // The page exists only while it is shown (create / destroy). It only builds
 // and shows widgets; SettingsUIController fills it and reacts to input.
+// Its look comes from shared constant styles (settings_screen_styles.h), and
+// fixed texts are not copied: the page costs as little internal RAM as possible.
 class SettingsScreen {
 public:
     // Builds the page on the active screen, behind the boot-time screens (all
@@ -120,6 +125,8 @@ private:
         lv_obj_t* ble_switch = nullptr;
         lv_obj_t* ble_startup_switch = nullptr;
         lv_obj_t* ble_status = nullptr;
+        lv_obj_t* done_button = nullptr;
+        lv_obj_t* bottom_bar = nullptr;
     };
 
     void create_top_bar(lv_obj_t* parent);
@@ -131,9 +138,14 @@ private:
     void create_bottom_bar(lv_obj_t* parent);
     // Greys a control that needs the load cell (time-only mode).
     void mark_needs_load_cell(lv_obj_t* object);
-    // Registers `callback` (if any) with the handlers' user data.
-    void register_handler(lv_obj_t* object, lv_event_cb_t callback, lv_event_code_t code);
-    void register_slider_handler(lv_obj_t* slider, lv_event_cb_t callback);
+
+    // The page's one event callback (on the root): forwards input to the handlers.
+    static void on_page_event(lv_event_t* e);
+    // A tap on an option of a segmented control selects it and reports
+    // LV_EVENT_VALUE_CHANGED on the control. False for any other object.
+    bool select_tapped_option(lv_obj_t* target);
+    lv_event_cb_t button_handler(const lv_obj_t* button) const;    // bar buttons and Done
+    lv_event_cb_t control_handler(const lv_obj_t* control) const;  // switches, sliders, segmented controls
 
     SettingsScreenHandlers handlers_{};
     Widgets widgets_{};

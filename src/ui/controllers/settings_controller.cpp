@@ -12,12 +12,14 @@
 namespace {
 constexpr float kPercentPerUnit = 100.0f;  // brightness sliders count percent
 
+// The page's input reaches the handlers through one callback on its root, so
+// the control is the event's target, not its current target.
 bool is_checked(lv_event_t* e) {
-    return lv_obj_has_state(lv_event_get_current_target_obj(e), LV_STATE_CHECKED);
+    return lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED);
 }
 
 int32_t slider_value(lv_event_t* e) {
-    return lv_slider_get_value(lv_event_get_current_target_obj(e));
+    return lv_slider_get_value(lv_event_get_target_obj(e));
 }
 
 // Sliders report LV_EVENT_VALUE_CHANGED while dragging and LV_EVENT_RELEASED at the end.

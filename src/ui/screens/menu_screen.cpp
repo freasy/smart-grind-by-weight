@@ -709,6 +709,26 @@ void MenuScreen::hide() {
     LOG_BLE("[%lums MENU] Menu screen hidden successfully\n", millis());
 }
 
+void MenuScreen::open_page(MenuPage page) {
+    lv_obj_t* target = nullptr;
+    switch (page) {
+        case MenuPage::SCALE: target = scale_page; break;
+        case MenuPage::PROFILES: target = profile_pages.get_list_page(); break;
+        case MenuPage::DIAGNOSTICS: target = diagnostics_page; break;
+        case MenuPage::SYSTEM_INFO: target = info_page; break;
+        case MenuPage::LOGS_DATA: target = data_page; break;
+        case MenuPage::STATS: target = stats_page; break;
+    }
+    if (!menu || !target) {
+        return;
+    }
+
+    // NULL clears the page history, so the new page is the root. Setting a page sends
+    // VALUE_CHANGED, which refreshes statistics, starts the scale and builds the profile list.
+    lv_menu_set_page(menu, nullptr);
+    lv_menu_set_page(menu, target);
+}
+
 void MenuScreen::update_info(const WeightSensor* weight_sensor, unsigned long uptime_ms, size_t free_heap) {
     if (!visible) return;
 

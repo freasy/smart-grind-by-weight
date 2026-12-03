@@ -204,4 +204,13 @@ public:
 public:
     bool is_dashboard_active() const { return false; }
 #endif
+
+    // Landscape settings page: false until SettingsUIController exists (Task 4 flips it),
+    // so the dashboard's Settings button keeps opening the menu meanwhile.
+    static constexpr bool kLandscapeSettingsPage = false;
+
+    // Where "back to the settings" leads: the settings page in landscape, else the menu.
+    UIState settings_home_state() const {
+        return (is_dashboard_active() && kLandscapeSettingsPage) ? UIState::SETTINGS : UIState::MENU;
+    }
 };

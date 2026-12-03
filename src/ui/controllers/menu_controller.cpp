@@ -206,7 +206,11 @@ void MenuUIController::handle_autotune() {
 void MenuUIController::handle_back() {
     if (!ui_manager_) return;
     ui_manager_->set_current_tab(ui_manager_->menu_tab_index());
-    ui_manager_->switch_to_state(UIState::READY);
+    // Landscape: a menu page opened from the settings page goes back to it; the
+    // settings page itself (and the portrait menu) leave to the ready screen.
+    const UIState home = ui_manager_->settings_home_state();
+    const bool opened_from_settings = ui_manager_->is_dashboard_active() && !ui_manager_->state_machine->is_state(home);
+    ui_manager_->switch_to_state(opened_from_settings ? home : UIState::READY);
 }
 
 void MenuUIController::handle_refresh_stats() {
@@ -518,7 +522,7 @@ void MenuUIController::run_motor_test() {
 void MenuUIController::return_to_menu() {
     if (!ui_manager_) return;
     ui_manager_->set_current_tab(ui_manager_->menu_tab_index());
-    ui_manager_->switch_to_state(UIState::MENU);
+    ui_manager_->switch_to_state(ui_manager_->settings_home_state());
 }
 
 float MenuUIController::get_normal_brightness() const {

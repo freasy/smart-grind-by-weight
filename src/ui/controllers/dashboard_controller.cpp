@@ -524,7 +524,7 @@ void DashboardUIController::on_target_long_pressed(lv_event_t* e) {
 void DashboardUIController::on_settings_clicked(lv_event_t* e) {
     auto* controller = static_cast<DashboardUIController*>(lv_event_get_user_data(e));
     if (controller && controller->ui_manager_->state_machine->is_state(UIState::READY)) {
-        controller->ui_manager_->switch_to_state(UIState::MENU);
+        controller->ui_manager_->switch_to_state(controller->ui_manager_->settings_home_state());
     }
 }
 

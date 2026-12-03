@@ -198,7 +198,7 @@ void ProfileEditorController::open_name_editor() {
 }
 
 void ProfileEditorController::edit_target(GrindMode mode) {
-    ui_manager_->begin_profile_edit(selected_index_, mode, UIState::MENU);
+    ui_manager_->begin_profile_edit(selected_index_, mode, ui_manager_->settings_home_state());
 }
 
 void ProfileEditorController::request_delete() {

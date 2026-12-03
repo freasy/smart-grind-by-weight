@@ -264,6 +264,10 @@ void UIManager::switch_to_state(UIState new_state) {
             }
             break;
 
+        case UIState::SETTINGS:
+            // SettingsUIController shows its page here (Task 4); nothing is shown until then.
+            break;
+
         case UIState::CALIBRATION: {
             float saved_cal_weight = hardware_manager->get_weight_sensor()->get_saved_calibration_weight();
             calibration_screen.show();

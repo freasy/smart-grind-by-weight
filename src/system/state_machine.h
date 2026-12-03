@@ -7,6 +7,7 @@ enum class UIState {
     GRIND_TIMEOUT,
     EDIT,
     MENU,
+    SETTINGS,  // landscape settings page (Guition dashboard); the Waveshare never enters it
     CALIBRATION,
     CONFIRM,
     PURGE_CONFIRM,

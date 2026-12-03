@@ -77,7 +77,7 @@ bool ScreenTimeoutController::screensaver_allowed() const {
     }
     // Idle screens only: the ready screen (or dashboard), the menus and value editing
     const bool idle_screen = state->is_state(UIState::READY) || state->is_state(UIState::MENU) ||
-                             state->is_state(UIState::EDIT);
+                             state->is_state(UIState::SETTINGS) || state->is_state(UIState::EDIT);
     // Not over the profile name keyboard either: it is the largest page, and
     // internal RAM is tightest on the Waveshare while it is open.
     return idle_screen && !ui_manager_->motor_test_running_ &&

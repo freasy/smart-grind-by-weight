@@ -117,7 +117,7 @@ void AutoTuneUIController::confirm_and_begin() {
         LOG_BLE("AutoTune UI: Started successfully\n");
     } else {
         LOG_BLE("ERROR: AutoTune failed to start\n");
-        ui_manager_->switch_to_state(UIState::MENU);
+        ui_manager_->switch_to_state(ui_manager_->settings_home_state());
     }
 }
 
@@ -141,7 +141,7 @@ void AutoTuneUIController::handle_cancel() {
     autotune_started_ = false;
 
     // Return to menu screen
-    ui_manager_->switch_to_state(UIState::MENU);
+    ui_manager_->switch_to_state(ui_manager_->settings_home_state());
 }
 
 void AutoTuneUIController::handle_ok() {
@@ -153,5 +153,5 @@ void AutoTuneUIController::handle_ok() {
         return;
     }
 
-    ui_manager_->switch_to_state(UIState::MENU);
+    ui_manager_->switch_to_state(ui_manager_->settings_home_state());
 }

@@ -9,6 +9,9 @@
 
 class GrindingScreen;  // Forward declaration
 
+// Menu pages the landscape settings page can open directly.
+enum class MenuPage { SCALE, PROFILES, DIAGNOSTICS, SYSTEM_INFO, LOGS_DATA, STATS };
+
 class MenuScreen {
 private:
     lv_obj_t* screen;
@@ -110,6 +113,9 @@ public:
     void create(BluetoothManager* bluetooth, GrindController* grind_ctrl, GrindingScreen* grind_screen, class HardwareManager* hw_mgr, DiagnosticsController* diag_ctrl);
     void show();
     void hide();
+    // Makes `page` the first page of the menu, so its header back button is the root back
+    // (EventType::MENU_BACK) and leaves the menu in one step.
+    void open_page(MenuPage page);
     void update_info(const WeightSensor* weight_sensor, unsigned long uptime_ms, size_t free_heap);
     void update_diagnostics(WeightSensor* weight_sensor);
     void update_ble_status();

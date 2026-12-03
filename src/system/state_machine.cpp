@@ -21,6 +21,7 @@ const char* StateMachine::get_state_name(UIState state) const {
         case UIState::GRIND_TIMEOUT: return "GRIND_TIMEOUT";
         case UIState::EDIT: return "EDIT";
         case UIState::MENU: return "MENU";
+        case UIState::SETTINGS: return "SETTINGS";
         case UIState::CALIBRATION: return "CALIBRATION";
         case UIState::CONFIRM: return "CONFIRM";
         case UIState::PURGE_CONFIRM: return "PURGE_CONFIRM";

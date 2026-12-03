@@ -17,8 +17,11 @@ enum class UIGrindEvent;
 // - stop() is always immediate: the ramp is cancelled and the duty set to 0. With
 //   an H-bridge (HW_MOTOR_IN1_PIN/IN2_PIN) the motor is braked (IN1 = IN2 = low);
 //   a start sets IN1 high, IN2 low (forward).
+// - coast_stop() is the normal end of a run. With HW_MOTOR_STOP_COAST_MS > 0 the
+//   duty goes to 0 with IN1 kept high, so the motor coasts, and the brake follows
+//   after that time. With 0 it is stop().
 // - A pulse ends on a one-shot esp_timer, so its length does not depend on the
-//   grind control loop.
+//   grind control loop. It ends like coast_stop().
 class Grinder {
 private:
     int motor_pin;
@@ -39,6 +42,11 @@ private:
     uint32_t ramp_duty_ = 0;
     int64_t pulse_deadline_us_ = 0;  // end of the running pulse (esp_timer time), 0 = none
 
+    // Coasting stop: the brake timer sets the bridge to brake when the coast time
+    // is over. brake_deadline_us_ is guarded by motor_lock_.
+    esp_timer_handle_t brake_timer_ = nullptr;
+    int64_t brake_deadline_us_ = 0;  // when the brake is due (esp_timer time), 0 = no coast running
+
     // Motor settling tracking
     unsigned long motor_start_time;
 
@@ -49,17 +57,21 @@ private:
     bool init_pwm();
     void motor_on(bool soft_start);
     void motor_off();
-    void motor_off_locked();  // motor_lock_ held
+    void motor_off_locked();    // motor_lock_ held
+    void motor_coast_locked();  // motor_lock_ held
+    void finish_stop();
     static void pulse_timer_callback(void* arg);
     static void ramp_timer_callback(void* arg);
+    static void brake_timer_callback(void* arg);
     void emit_background_change(bool active);
 
 public:
     void init(int pin);
     void start();
-    void stop();
+    void stop();        // brake at once: STOP, timeout, errors
+    void coast_stop();  // normal end of a run: coast, then brake (see above)
 
-    // Runs the motor for duration_ms, then switches it off (soft start per HW_MOTOR_SOFT_START_PULSES)
+    // Runs the motor for duration_ms, then ends like coast_stop() (soft start per HW_MOTOR_SOFT_START_PULSES)
     void start_pulse(uint32_t duration_ms);
     bool is_pulse_complete();
 

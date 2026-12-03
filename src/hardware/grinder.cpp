@@ -25,6 +25,10 @@ constexpr uint64_t kRampStepUs =
 
 constexpr bool kSoftStartEnabled = HW_MOTOR_SOFT_START_MS > 0;
 constexpr bool kHasHBridge = HW_MOTOR_IN1_PIN >= 0 && HW_MOTOR_IN2_PIN >= 0;
+constexpr bool kCoastStopEnabled = HW_MOTOR_STOP_COAST_MS > 0;
+// False in the wiring check build: the motor pins belong to pin_identify_task
+constexpr bool kMotorDriveEnabled = DEBUG_MOTOR_PIN_IDENTIFY == 0;
+constexpr uint64_t kCoastStopUs = static_cast<uint64_t>(HW_MOTOR_STOP_COAST_MS) * 1000;
 
 // H-bridge direction inputs: IN1 high + IN2 low = forward, both low = brake.
 void set_bridge(bool forward) {
@@ -40,6 +44,48 @@ void write_duty(uint32_t duty) {
     ledc_set_duty(kMotorSpeedMode, kMotorChannel, duty);
     ledc_update_duty(kMotorSpeedMode, kMotorChannel);  // takes effect at the next PWM period
 }
+
+#if DEBUG_MOTOR_PIN_IDENTIFY
+// Wiring check build: each motor pin in turn sends its number of slow pulses, the
+// other pins stay low. With one pin high at a time an H-bridge cannot run the
+// motor, even if it is already connected.
+void pin_identify_task(void*) {
+    struct IdentifiedPin {
+        int gpio;
+        const char* name;
+        int pulses;
+    };
+    const IdentifiedPin pins[] = {
+        {HW_MOTOR_RELAY_PIN, "PWM", 1},
+        {HW_MOTOR_IN1_PIN, "IN1", 2},
+        {HW_MOTOR_IN2_PIN, "IN2", 3},
+    };
+    constexpr uint32_t kPulseMs = 1500;  // high and low time: slow enough for a multimeter
+    constexpr uint32_t kPauseMs = 4000;  // all pins low between two pins
+
+    for (const IdentifiedPin& pin : pins) {
+        if (pin.gpio >= 0) {
+            digitalWrite(pin.gpio, LOW);
+            pinMode(pin.gpio, OUTPUT);
+        }
+    }
+    for (;;) {
+        for (const IdentifiedPin& pin : pins) {
+            if (pin.gpio < 0) {
+                continue;
+            }
+            LOG_BLE("[PIN-ID] GPIO %d (%s): %d pulse(s)\n", pin.gpio, pin.name, pin.pulses);
+            for (int pulse = 0; pulse < pin.pulses; ++pulse) {
+                digitalWrite(pin.gpio, HIGH);
+                vTaskDelay(pdMS_TO_TICKS(kPulseMs));
+                digitalWrite(pin.gpio, LOW);
+                vTaskDelay(pdMS_TO_TICKS(kPulseMs));
+            }
+            vTaskDelay(pdMS_TO_TICKS(kPauseMs));
+        }
+    }
+}
+#endif
 }  // namespace
 
 void Grinder::init(int pin) {
@@ -55,6 +101,17 @@ void Grinder::init(int pin) {
 
 #if DEBUG_ENABLE_LOADCELL_MOCK
     initialized = true;
+    return;
+#endif
+
+#if DEBUG_MOTOR_PIN_IDENTIFY
+    // Reported as initialized so the system boots normally; the motor commands
+    // do nothing in this build (kMotorDriveEnabled)
+    initialized = true;
+    LOG_BLE("[PIN-ID] Wiring check build: the motor is disabled; PWM = 1 pulse, IN1 = 2, IN2 = 3\n");
+    if (xTaskCreate(pin_identify_task, "motor_pin_id", 3072, nullptr, 1, nullptr) != pdPASS) {
+        LOG_BLE("ERROR: [PIN-ID] task not started\n");
+    }
     return;
 #endif
 
@@ -95,16 +152,29 @@ bool Grinder::init_pwm() {
         .name = "motor_ramp",
         .skip_unhandled_events = true,  // a late step is simply the next step
     };
+    const esp_timer_create_args_t brake_timer_args = {
+        .callback = &Grinder::brake_timer_callback,
+        .arg = this,
+        .dispatch_method = ESP_TIMER_TASK,
+        .name = "motor_brake",
+        .skip_unhandled_events = false,
+    };
     esp_err_t timer_result = esp_timer_create(&pulse_timer_args, &pulse_timer_);
     if (timer_result == ESP_OK) {
         timer_result = esp_timer_create(&ramp_timer_args, &ramp_timer_);
+    }
+    if (timer_result == ESP_OK && kCoastStopEnabled) {
+        timer_result = esp_timer_create(&brake_timer_args, &brake_timer_);
     }
     if (timer_result != ESP_OK) {
         LOG_BLE("ERROR: Motor timer setup failed (%s)\n", esp_err_to_name(timer_result));
         return false;
     }
 
-    if (kHasHBridge) {
+    if (kHasHBridge && kCoastStopEnabled) {
+        LOG_BLE("[MOTOR] H-bridge: PWM GPIO %d, IN1 GPIO %d, IN2 GPIO %d, stop: coast %d ms, then brake\n", motor_pin,
+                HW_MOTOR_IN1_PIN, HW_MOTOR_IN2_PIN, HW_MOTOR_STOP_COAST_MS);
+    } else if (kHasHBridge) {
         LOG_BLE("[MOTOR] H-bridge: PWM GPIO %d, IN1 GPIO %d, IN2 GPIO %d, braking stop\n", motor_pin,
                 HW_MOTOR_IN1_PIN, HW_MOTOR_IN2_PIN);
     }
@@ -124,9 +194,13 @@ bool Grinder::init_pwm() {
 void Grinder::motor_on(bool soft_start) {
     const bool ramp = soft_start && kSoftStartEnabled;
     esp_timer_stop(ramp_timer_);  // a ramp may still run from the last start
+    if (kCoastStopEnabled) {
+        esp_timer_stop(brake_timer_);  // a coast from the last stop ends here
+    }
 
     portENTER_CRITICAL(&motor_lock_);
     motor_running_ = true;
+    brake_deadline_us_ = 0;
     ramp_duty_ = ramp ? kSoftStartDuty : kFullDuty;
     set_bridge(true);  // forward; the duty sets the speed
     write_duty(ramp_duty_);
@@ -153,9 +227,47 @@ void Grinder::motor_off() {
 void Grinder::motor_off_locked() {
     motor_running_ = false;
     pulse_deadline_us_ = 0;  // any stop also ends a pulse
+    brake_deadline_us_ = 0;  // ... and a coast: the brake is on now
     set_bridge(false);       // H-bridge: brake at once, whatever the PWM input does
     write_duty(0);
     esp_timer_stop(ramp_timer_);  // not running: ESP_ERR_INVALID_STATE, nothing to do
+}
+
+// The normal end of a run. With a coast time the motor is left to coast: duty 0
+// and the direction input kept (the DRI0042 switches its outputs off at 0 % duty);
+// the brake timer sets the bridge to brake when the time is over. motor_running_
+// is false from here on, so a late ramp step writes nothing.
+void Grinder::motor_coast_locked() {
+    if (!kCoastStopEnabled) {
+        motor_off_locked();
+        return;
+    }
+    motor_running_ = false;
+    pulse_deadline_us_ = 0;
+    write_duty(0);
+    esp_timer_stop(ramp_timer_);
+
+    brake_deadline_us_ = esp_timer_get_time() + static_cast<int64_t>(kCoastStopUs);  // the timer fires at or after it
+    esp_timer_stop(brake_timer_);  // still armed from the last coast
+    if (esp_timer_start_once(brake_timer_, kCoastStopUs) != ESP_OK) {
+        // Without the timer the bridge would stay enabled: brake at once.
+        brake_deadline_us_ = 0;
+        set_bridge(false);
+    }
+}
+
+void Grinder::brake_timer_callback(void* arg) {
+    // esp_timer task: end of a coast. A start or a brake in the meantime clears the
+    // deadline, and a callback that runs late, after the next coast began, comes
+    // before that coast's deadline: both are ignored.
+    auto* grinder = static_cast<Grinder*>(arg);
+
+    portENTER_CRITICAL(&grinder->motor_lock_);
+    if (grinder->brake_deadline_us_ != 0 && esp_timer_get_time() >= grinder->brake_deadline_us_) {
+        grinder->brake_deadline_us_ = 0;
+        set_bridge(false);
+    }
+    portEXIT_CRITICAL(&grinder->motor_lock_);
 }
 
 void Grinder::ramp_timer_callback(void* arg) {
@@ -186,7 +298,7 @@ void Grinder::pulse_timer_callback(void* arg) {
     const bool this_pulse_ends = grinder->pulse_deadline_us_ != 0 &&
                                  esp_timer_get_time() >= grinder->pulse_deadline_us_;
     if (this_pulse_ends) {
-        grinder->motor_off_locked();
+        grinder->motor_coast_locked();
     }
     portEXIT_CRITICAL(&grinder->motor_lock_);
 
@@ -205,7 +317,7 @@ void Grinder::start() {
     emit_background_change(true);
     return;
 #endif
-    if (!initialized) return;
+    if (!initialized || !kMotorDriveEnabled) return;
     if (grinding && !pulse_active) {
         return;  // already running: a second start would restart the ramp
     }
@@ -229,11 +341,28 @@ void Grinder::stop() {
     emit_background_change(false);
     return;
 #endif
-    if (!initialized) return;
+    if (!initialized || !kMotorDriveEnabled) return;
 
     esp_timer_stop(pulse_timer_);  // not running: ESP_ERR_INVALID_STATE, nothing to do
     motor_off();
+    finish_stop();
+}
 
+void Grinder::coast_stop() {
+#if DEBUG_ENABLE_LOADCELL_MOCK
+    stop();
+    return;
+#endif
+    if (!initialized || !kMotorDriveEnabled) return;
+
+    esp_timer_stop(pulse_timer_);
+    portENTER_CRITICAL(&motor_lock_);
+    motor_coast_locked();
+    portEXIT_CRITICAL(&motor_lock_);
+    finish_stop();
+}
+
+void Grinder::finish_stop() {
     grinding = false;
     pulse_active = false;
     emit_background_change(false);
@@ -249,7 +378,7 @@ void Grinder::start_pulse(uint32_t duration_ms) {
     emit_background_change(true);
     return;
 #endif
-    if (!initialized) return;
+    if (!initialized || !kMotorDriveEnabled) return;
 
     esp_timer_stop(pulse_timer_);
     portENTER_CRITICAL(&motor_lock_);

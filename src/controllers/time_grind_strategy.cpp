@@ -28,14 +28,14 @@ bool TimeGrindStrategy::update(const GrindSessionDescriptor& session,
             }
 
             if (controller->target_time_ms == 0) {
-                controller->grinder->stop();
+                controller->grinder->coast_stop();
                 controller->switch_phase(GrindPhase::FINAL_SETTLING, loop_data);
                 return true;
             }
 
             unsigned long elapsed = loop_data.now - controller->time_grind_start_ms;
             if (elapsed >= controller->target_time_ms) {
-                controller->grinder->stop();
+                controller->grinder->coast_stop();
                 controller->switch_phase(GrindPhase::FINAL_SETTLING, loop_data);
             }
             return true;

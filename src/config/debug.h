@@ -27,6 +27,19 @@
     #define DEBUG_ENABLE_GRINDER_BACKGROUND_INDICATOR 0                             // 1 = background turns dark yellow while the motor runs (debug); default off
 #endif
 
+// Motor wiring check (H-bridge boards only). 1 = the motor is never driven; instead each
+// motor pin sends slow pulses in turn while the others stay low: PWM 1 pulse,
+// IN1 2 pulses, IN2 3 pulses. Count them on each wire with a multimeter or an LED
+// before the driver is connected (docs/DEVELOPMENT.md). Default off.
+#ifndef DEBUG_MOTOR_PIN_IDENTIFY
+    #define DEBUG_MOTOR_PIN_IDENTIFY 0
+#endif
+// Without an H-bridge the motor pin alone switches the motor (relay, SSR): a
+// pulse on it would run the motor. hardware.h comes before this file in constants.h.
+#if DEBUG_MOTOR_PIN_IDENTIFY && (HW_MOTOR_IN1_PIN < 0 || HW_MOTOR_IN2_PIN < 0)
+    #error "DEBUG_MOTOR_PIN_IDENTIFY needs an H-bridge (HW_MOTOR_IN1_PIN and HW_MOTOR_IN2_PIN): on a relay board it would run the motor"
+#endif
+
 // Core debug logging settings
 #define DEBUG_SERIAL_OUTPUT 1                                             // Enable serial debug output
 #define DEBUG_GRIND_CONTROLLER 0                                          // Enable detailed grind debugging

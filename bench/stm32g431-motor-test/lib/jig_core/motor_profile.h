@@ -23,9 +23,10 @@ constexpr Range kStopMs{0, 2000, 200};
 // How a run ends by itself (end of a pulse, run limit). A stop from the console
 // or the KEY button always brakes at once.
 enum class StopMode : uint8_t {
-    Brake,     // IN1 = IN2 = low at once, as the grinder firmware does
+    Brake,     // IN1 = IN2 = low at once: the grinder firmware's safety stop
     RampDown,  // the duty ramps to 0 over stop_ms, then brake
-    PwmOff,    // duty 0 at once with the direction inputs kept for stop_ms, then brake
+    PwmOff,    // duty 0 at once with the direction inputs kept for stop_ms (the DRI0042
+               // lets the motor coast), then brake: the Guition firmware's normal stop
 };
 
 constexpr bool in_range(const Range& range, uint32_t value) {

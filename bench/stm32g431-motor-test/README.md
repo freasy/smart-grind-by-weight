@@ -1,6 +1,6 @@
 # STM32G431 Motor Test Jig
 
-Bench firmware for a [WeAct STM32G431 core board](https://github.com/WeActStudio/WeActStudio.STM32G431CoreBoard) that drives the K6 station motor (Aslong PG42-775, 24 V) through the [DFRobot DRI0042](https://wiki.dfrobot.com/dri0042/) H-bridge, without the Guition board. It runs the same drive sequence as the grinder firmware (`src/hardware/grinder.cpp`): IN1 high / IN2 low, PWM duty 40 % → 100 % in 300 ms at 10 kHz, stop = brake. The ramp values can be changed from a serial console, to find the ones the real motor and power supply need.
+Bench firmware for a [WeAct STM32G431 core board](https://github.com/WeActStudio/WeActStudio.STM32G431CoreBoard) that drives the K6 station motor (Aslong PG42-775, 24 V) through the [DFRobot DRI0042](https://wiki.dfrobot.com/dri0042/) H-bridge, without the Guition board. It runs the grinder firmware's drive sequence (`src/hardware/grinder.cpp`): IN1 high / IN2 low, PWM duty 40 % → 100 % in 300 ms at 10 kHz. Its default stop is the brake; the Guition firmware's normal stop, coast and then brake, is `stopmode pwm0` with `stoptime 2000` here. The ramp values can be changed from a serial console, to find the ones the real motor and power supply need.
 
 It is a standalone PlatformIO project; the grinder firmware does not use it.
 
@@ -56,7 +56,7 @@ Type a command and press Enter. **Any input brakes a running motor first.**
 | `softpulse 0\|1` | pulses use the ramp (1) or start at the end duty (0) | (1) |
 | `stopmode brake\|ramp\|pwm0` | how a pulse or the run limit ends (see [Comparing Stops](#comparing-stops)) | (brake) |
 | `stoptime <ms>` | length of the ramp-down or PWM-0 phase | 0–2000 (200) |
-| `defaults` | back to the grinder firmware's values | |
+| `defaults` | back to the start values: the grinder firmware's ramp, brake at the stop | |
 | `status` | settings and state | |
 | `dfu` | reboot into the USB bootloader | |
 
@@ -80,9 +80,9 @@ A run that ends by itself (end of a `pulse`, run limit) stops the way `stopmode`
 
 | `stopmode` | What the pins do | 
 |---|---|
-| `brake` | IN1 = IN2 = low at once. The grinder firmware's stop today. |
+| `brake` | IN1 = IN2 = low at once. The grinder firmware's safety stop. |
 | `ramp` | The duty ramps from its current value to 0 over `stoptime`, direction inputs unchanged; then the brake. |
-| `pwm0` | The duty goes to 0 at once, direction inputs unchanged, for `stoptime`; then the brake. Shows what the DRI0042 does at 0 % duty: if the motor stops as hard as with `brake`, the driver brakes during the PWM off-time; if it runs out, it lets the motor coast. |
+| `pwm0` | The duty goes to 0 at once, direction inputs unchanged, for `stoptime`; then the brake. The DRI0042 switches its outputs off at 0 % duty, so the motor coasts (found with this mode on the PG42-775: more than 1 s unloaded). The Guition firmware ends a grind and a pulse this way (`HW_MOTOR_STOP_COAST_MS`). |
 
 A stop from the console (any input) or the KEY button always brakes at once, also in the middle of a soft stop.
 
@@ -113,7 +113,7 @@ To compare, run the same pulse in each mode (`pulse 2000` after `stopmode brake`
 1. Without motor power: `run`, `stop`, `pulse 100`. The LED and the log must follow; a scope on B7 shows the ramp.
 2. Motor on the bench, not on the grinder: `limit 3`, `start 20`, `end 40`, `run`. Check the direction; swap OUT1/OUT2 if it is wrong.
 3. `defaults`, `run`: watch whether the supply holds 24 V through the ramp. If it dips or hiccups, lower `start` or lengthen `ramp`.
-4. Carry the values that work into `src/config/boards/guition_jc8048w550.h` (`HW_MOTOR_SOFT_START_DUTY_PERCENT`, `HW_MOTOR_SOFT_START_MS`, `HW_MOTOR_PWM_FREQ_HZ`).
+4. Carry the values that work into `src/config/boards/guition_jc8048w550.h` (`HW_MOTOR_SOFT_START_DUTY_PERCENT`, `HW_MOTOR_SOFT_START_MS`, `HW_MOTOR_PWM_FREQ_HZ`, `HW_MOTOR_STOP_COAST_MS`).
 
 ## Notes
 

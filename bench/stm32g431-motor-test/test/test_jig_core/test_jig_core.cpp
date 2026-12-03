@@ -134,7 +134,7 @@ void test_longest_ramp_down_does_not_overflow() {
     TEST_ASSERT_EQUAL_UINT32(2, ramp_down_compare(65535, periods, 49999));
 }
 
-void test_stop_defaults_to_the_grinder_firmwares_brake() {
+void test_stop_defaults_to_the_brake() {
     const Settings settings;
     TEST_ASSERT_TRUE(settings.stop_mode == StopMode::Brake);
     TEST_ASSERT_EQUAL_UINT32(200, settings.stop_ms);
@@ -249,7 +249,7 @@ int main() {
     RUN_TEST(test_ramp_down_never_steps_up);
     RUN_TEST(test_ramp_down_without_time_or_duty_is_zero);
     RUN_TEST(test_longest_ramp_down_does_not_overflow);
-    RUN_TEST(test_stop_defaults_to_the_grinder_firmwares_brake);
+    RUN_TEST(test_stop_defaults_to_the_brake);
     RUN_TEST(test_setting_ranges);
     RUN_TEST(test_empty_lines);
     RUN_TEST(test_commands_without_argument);

@@ -420,7 +420,7 @@ void GrindController::update() {
             bool reached_weight = loop_data.current_weight >= grinder_purge_amount_g_for_session;
             bool exceeded_duration = (loop_data.now - phase_start_time) >= GRIND_PRIME_MAX_DURATION_MS;
             if (reached_weight || exceeded_duration) {
-                grinder->stop();
+                grinder->coast_stop();
                 if (exceeded_duration && !reached_weight) {
                     queue_log_message("[GRINDER] Max duration reached (%.2fg delivered)\n", loop_data.current_weight);
                 }

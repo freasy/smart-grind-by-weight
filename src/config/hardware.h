@@ -50,7 +50,7 @@
 //------------------------------------------------------------------------------
 // HW_MOTOR_RELAY_PIN switches the motor: a relay/SSR input, or the PWM input of an
 // H-bridge. With an H-bridge (e.g. DFRobot DRI0042) HW_MOTOR_IN1_PIN/IN2_PIN select
-// the direction: IN1 high + IN2 low = forward, both low = brake (the stop).
+// the direction: IN1 high + IN2 low = forward, both low = brake.
 // -1 = no H-bridge (the motor pin alone switches the motor).
 #ifndef HW_MOTOR_IN1_PIN
 #define HW_MOTOR_IN1_PIN -1                                                    // H-bridge IN1 (-1 = none)
@@ -60,22 +60,32 @@
 #endif
 
 // Identifies the motor drive. The stored Tune Pulses latency is reset to the
-// default when it changes, because a new drive (soft start, braking stop) changes
-// the motor's response.
+// default when it changes, because a new drive (soft start, braking or coasting
+// stop) changes the motor's response.
 #ifndef HW_MOTOR_DRIVE_ID
 #define HW_MOTOR_DRIVE_ID 0                                                    // 0 = on/off switch (relay, SSR)
 #endif
 
 // Coast after the motor stops, relative to the measured start latency (weight
-// mode predicts when to stop with it). A braking H-bridge stops the burrs faster.
+// mode predicts when to stop with it). A braking H-bridge stops the burrs faster
+// than a motor that is switched off or left to coast (HW_MOTOR_STOP_COAST_MS).
 #ifndef HW_MOTOR_LATENCY_TO_COAST_RATIO
 #define HW_MOTOR_LATENCY_TO_COAST_RATIO 1.0f
+#endif
+
+// A normal stop (the end of a grind or of a pulse) can let the motor coast instead
+// of braking it: the duty goes to 0 with the direction input kept, and the brake
+// (IN1 = IN2 = low) follows HW_MOTOR_STOP_COAST_MS later. 0 = brake at once.
+// Safety stops (STOP, timeout, errors) always brake at once. Needs an H-bridge
+// that lets the motor coast at 0 % duty, as the DRI0042 does.
+#ifndef HW_MOTOR_STOP_COAST_MS
+#define HW_MOTOR_STOP_COAST_MS 0                                               // Coast time before the brake; 0 = no coasting stop
 #endif
 
 // Soft start for a DC gear motor: every start ramps the duty from
 // HW_MOTOR_SOFT_START_DUTY_PERCENT to 100 % over HW_MOTOR_SOFT_START_MS, which
 // keeps the start current within the power supply. 0 = switch fully on at once,
-// as before (relays and SSRs must never get PWM). Stop is always immediate.
+// as before (relays and SSRs must never get PWM). A stop has no ramp.
 #ifndef HW_MOTOR_SOFT_START_MS
 #define HW_MOTOR_SOFT_START_MS 0                                               // Ramp time; 0 = no soft start (relay/SSR)
 #endif
@@ -93,6 +103,9 @@
 
 #if HW_MOTOR_SOFT_START_DUTY_PERCENT < 1 || HW_MOTOR_SOFT_START_DUTY_PERCENT > 99
 #error "HW_MOTOR_SOFT_START_DUTY_PERCENT must be 1-99"
+#endif
+#if HW_MOTOR_STOP_COAST_MS > 0 && (HW_MOTOR_IN1_PIN < 0 || HW_MOTOR_IN2_PIN < 0)
+#error "HW_MOTOR_STOP_COAST_MS needs an H-bridge (HW_MOTOR_IN1_PIN and HW_MOTOR_IN2_PIN)"
 #endif
 #if HW_MOTOR_SOFT_START_MS >= HW_GRINDER_SETTLING_TIME_MS
 #error "The motor ramp must end before HW_GRINDER_SETTLING_TIME_MS, or the stop decision sees the ramp"

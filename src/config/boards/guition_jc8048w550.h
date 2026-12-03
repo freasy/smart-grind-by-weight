@@ -96,7 +96,7 @@
 #define HW_TOUCH_I2C_ADDRESS_ALT 0x14                                          // GT911 alternate address (INT high at reset)
 
 //------------------------------------------------------------------------------
-// LOAD CELL AND MOTOR (PROVISIONAL - NOT WIRED, see docs/DEVELOPMENT.md)
+// LOAD CELL (PROVISIONAL - NOT WIRED) AND MOTOR (see docs/DEVELOPMENT.md)
 //------------------------------------------------------------------------------
 // GPIO17/18 are on header P4. GPIO18 is the Waveshare motor relay pin, so it is
 // only ever an input here: a Guition image flashed onto the grinder by mistake
@@ -119,9 +119,12 @@
 #define HW_MOTOR_IN2_PIN 13                                                    // DRI0042 IN2 (SD DAT0, contact 7); low = forward only, reverse unused
 #endif
 #ifndef HW_MOTOR_DRIVE_ID
-#define HW_MOTOR_DRIVE_ID 1                                                    // H-bridge, soft start, braking stop
+#define HW_MOTOR_DRIVE_ID 2                                                    // H-bridge, soft start, coasting stop (1 = braking stop)
 #endif
-#define HW_MOTOR_LATENCY_TO_COAST_RATIO 1.0f                                   // Braking stop: tune on the real motor (likely < 1)
+#define HW_MOTOR_LATENCY_TO_COAST_RATIO 1.0f                                   // Coasting stop: tune on the real motor
+#ifndef HW_MOTOR_STOP_COAST_MS
+#define HW_MOTOR_STOP_COAST_MS 2000                                            // Unloaded, the PG42-775 runs out for more than 1 s
+#endif
 #ifndef HW_MOTOR_SOFT_START_MS
 #define HW_MOTOR_SOFT_START_MS 300                                             // Ramp 40 % -> 100 % duty
 #endif

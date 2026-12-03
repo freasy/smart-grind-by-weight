@@ -286,8 +286,9 @@ void GrindControlTask::print_performance_stats() const {
 void GrindControlTask::handle_grind_error() {
     LOG_BLE("GrindControlTask: Grind error detected\n");
     
-    // Stop any active grinding
-    if (grinder && grinder->is_grinding()) {
+    // Brake at once. Not only while is_grinding(): after a normal stop the motor
+    // may still be coasting, and an error must end that too.
+    if (grinder) {
         grinder->stop();
         LOG_BLE("GrindControlTask: Emergency grinder stop executed\n");
     }

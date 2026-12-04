@@ -73,10 +73,10 @@
 #define HW_MOTOR_LATENCY_TO_COAST_RATIO 1.0f
 #endif
 
-// A normal stop (the end of a grind or of a pulse) can let the motor coast instead
+// A normal stop (the end of a grind or of a pulse, the STOP button) can let the motor coast instead
 // of braking it: the duty goes to 0 with the direction input kept, and the brake
 // (IN1 = IN2 = low) follows HW_MOTOR_STOP_COAST_MS later. 0 = brake at once.
-// Safety stops (STOP, timeout, errors) always brake at once. Needs an H-bridge
+// Automatic safety stops (timeout, no flow, errors) always brake at once. Needs an H-bridge
 // that lets the motor coast at 0 % duty, as the DRI0042 does.
 #ifndef HW_MOTOR_STOP_COAST_MS
 #define HW_MOTOR_STOP_COAST_MS 0                                               // Coast time before the brake; 0 = no coasting stop

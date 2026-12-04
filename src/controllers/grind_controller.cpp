@@ -269,8 +269,10 @@ void GrindController::return_to_idle() {
 
 void GrindController::stop_grind() {
     if (!grinder) return;
-    
-    grinder->stop();
+
+    // The user's STOP: the motor runs out as at a normal end, and the brake
+    // follows after the coast time. Automatic safety stops brake at once.
+    grinder->coast_stop();
     
     // Cancelled grinds just discard PSRAM data and go to IDLE
     grind_logger.discard_current_session();

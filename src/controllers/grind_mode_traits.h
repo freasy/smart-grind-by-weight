@@ -16,7 +16,8 @@ struct GrindModeTraits {
 const GrindModeTraits& get_grind_mode_traits(GrindMode mode);
 
 float get_profile_target(const ProfileController& profiles, GrindMode mode, int index);
-void set_profile_target(ProfileController& profiles, GrindMode mode, int index, float value);
+// `persist = false` only changes the value (ProfileController::save_profiles() writes it later).
+void set_profile_target(ProfileController& profiles, GrindMode mode, int index, float value, bool persist = true);
 float get_current_profile_target(const ProfileController& profiles, GrindMode mode);
 void update_current_profile_target(ProfileController& profiles, GrindMode mode, float value);
 float clamp_profile_target(const ProfileController& profiles, GrindMode mode, float value);

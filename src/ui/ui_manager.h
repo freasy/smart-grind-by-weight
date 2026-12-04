@@ -41,6 +41,7 @@
 #include "screens/dashboard_screen.h"
 #include "controllers/dashboard_controller.h"
 #include "controllers/settings_controller.h"
+#include "controllers/profiles_controller.h"
 #endif
 
 /*
@@ -194,12 +195,17 @@ private:
 
 #if HW_DISPLAY_NATIVE_LAYOUT
     // Landscape dashboard on the big display (replaces the ready and grinding
-    // screens) and its one-page settings (UIState::SETTINGS, replaces the
-    // menu's settings); only created when the display is landscape at boot.
+    // screens), its one-page settings (UIState::SETTINGS, replaces the menu's
+    // settings) and profiles (UIState::PROFILES, replaces the menu's profile
+    // pages); only created when the display is landscape at boot.
     friend class DashboardUIController;
     friend class SettingsUIController;
+    friend class ProfilesUIController;
     std::unique_ptr<DashboardUIController> dashboard_controller_;
     std::unique_ptr<SettingsUIController> settings_controller_;
+    std::unique_ptr<ProfilesUIController> profiles_controller_;
+    // Builds the settings or profiles page for its state and deletes the other.
+    void update_landscape_pages(UIState new_state);
 
 public:
     DashboardScreen dashboard_screen;
@@ -209,13 +215,10 @@ public:
     bool is_dashboard_active() const { return false; }
 #endif
 
-    // Open the landscape profiles page (UIState::PROFILES) from the settings
-    // page's Profiles button; false keeps the menu's profile list.
-    static constexpr bool kLandscapeProfilesPage = false;
-
-    // True while the profile name keyboard is open on the landscape profiles
-    // page (the screensaver stays off then). Task 4 implements it.
-    bool profiles_keyboard_open() const { return false; }
+    // True while a profile name keyboard is open: the menu's name page
+    // (portrait) or the keyboard of the landscape profiles page. The
+    // screensaver stays off then.
+    bool profiles_keyboard_open() const;
 
     // Where "back to the settings" leads: the settings page in landscape, else the menu.
     UIState settings_home_state() const {

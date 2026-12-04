@@ -138,6 +138,7 @@ public:
     lv_obj_t* get_screen() const { return screen; }
     lv_obj_t* get_tabview() const { return menu; }
     ProfileEditorPages& get_profile_pages() { return profile_pages; }
+    const ProfileEditorPages& get_profile_pages() const { return profile_pages; }
     lv_obj_t* get_diagnostics_page() const { return diagnostics_page; }
     lv_obj_t* get_cal_button() const { return cal_button; }
     lv_obj_t* get_purge_button() const { return purge_button; }

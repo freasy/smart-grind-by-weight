@@ -277,7 +277,7 @@ void UIManager::switch_to_state(UIState new_state) {
             break;
 
         case UIState::PROFILES:
-            // ProfilesUIController shows its page here (Task 4); every screen above stays hidden.
+            // ProfilesUIController builds its page (below); every screen above stays hidden.
             break;
 
         case UIState::CALIBRATION: {
@@ -343,10 +343,7 @@ void UIManager::switch_to_state(UIState new_state) {
     if (dashboard_controller_) {
         dashboard_controller_->on_state_changed(new_state);
     }
-    // The settings page exists only while SETTINGS shows.
-    if (settings_controller_) {
-        settings_controller_->on_state_changed(new_state);
-    }
+    update_landscape_pages(new_state);
 #endif
 
     if (grinding_controller_) {
@@ -355,6 +352,33 @@ void UIManager::switch_to_state(UIState new_state) {
     }
 
     update_screen_background();
+}
+
+#if HW_DISPLAY_NATIVE_LAYOUT
+// The settings and profiles pages exist only while their state shows. The
+// page being left is deleted before the next one is built, so the two never
+// take internal RAM at the same time.
+void UIManager::update_landscape_pages(UIState new_state) {
+    if (!settings_controller_ || !profiles_controller_) {
+        return;
+    }
+    if (new_state == UIState::SETTINGS) {
+        profiles_controller_->on_state_changed(new_state);
+        settings_controller_->on_state_changed(new_state);
+    } else {
+        settings_controller_->on_state_changed(new_state);
+        profiles_controller_->on_state_changed(new_state);
+    }
+}
+#endif
+
+bool UIManager::profiles_keyboard_open() const {
+#if HW_DISPLAY_NATIVE_LAYOUT
+    if (profiles_controller_ && profiles_controller_->keyboard_open()) {
+        return true;
+    }
+#endif
+    return menu_screen.get_profile_pages().has_name_page();
 }
 
 void UIManager::begin_profile_edit(int profile_index, GrindMode mode, UIState return_state) {
@@ -403,6 +427,7 @@ void UIManager::init_controllers() {
     if (UI_IS_LANDSCAPE()) {
         dashboard_controller_ = std::make_unique<DashboardUIController>(this);
         settings_controller_ = std::make_unique<SettingsUIController>(this);
+        profiles_controller_ = std::make_unique<ProfilesUIController>(this);
     }
 #endif
 

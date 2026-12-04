@@ -1,4 +1,5 @@
 #include "name_keyboard_maps.h"
+#include <cstring>
 #include "../../config/constants.h"
 
 namespace name_keyboard {
@@ -117,6 +118,35 @@ const lv_buttonmatrix_ctrl_t* ctrl_map(bool upper_case, LastRow row) {
 #else
     return upper_case ? kCtrlUpperSpaceAndOk : kCtrlLowerSpaceAndOk;
 #endif
+}
+
+KeyAction handle_key(lv_obj_t* keys, lv_obj_t* name_field) {
+    if (!keys || !name_field) {
+        return KeyAction::NONE;
+    }
+    const uint32_t button = lv_buttonmatrix_get_selected_button(keys);
+    if (button == LV_BUTTONMATRIX_BUTTON_NONE) {
+        return KeyAction::NONE;
+    }
+    const char* key = lv_buttonmatrix_get_button_text(keys, button);
+    if (!key) {
+        return KeyAction::NONE;
+    }
+
+    if (std::strcmp(key, LV_SYMBOL_OK) == 0) {
+        return KeyAction::OK;
+    }
+    if (std::strcmp(key, LV_SYMBOL_UP) == 0) {
+        return KeyAction::SHIFT;
+    }
+    if (std::strcmp(key, LV_SYMBOL_BACKSPACE) == 0) {
+        lv_textarea_delete_char(name_field);
+    } else if (std::strcmp(key, kSpaceKeyLabel) == 0) {
+        lv_textarea_add_char(name_field, ' ');
+    } else {
+        lv_textarea_add_text(name_field, key);
+    }
+    return KeyAction::TYPED;
 }
 
 }  // namespace name_keyboard

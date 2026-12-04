@@ -44,12 +44,12 @@ float get_profile_target(const ProfileController& profiles, GrindMode mode, int 
     return profiles.get_profile_weight(index);
 }
 
-void set_profile_target(ProfileController& profiles, GrindMode mode, int index, float value) {
+void set_profile_target(ProfileController& profiles, GrindMode mode, int index, float value, bool persist) {
     if (mode == GrindMode::TIME) {
-        profiles.set_profile_time(index, value);
+        profiles.set_profile_time(index, value, persist);
         return;
     }
-    profiles.set_profile_weight(index, value);
+    profiles.set_profile_weight(index, value, persist);
 }
 
 float get_current_profile_target(const ProfileController& profiles, GrindMode mode) {

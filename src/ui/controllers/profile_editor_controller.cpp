@@ -1,7 +1,6 @@
 #include "profile_editor_controller.h"
 
 #include <stdio.h>
-#include <string.h>
 #include "../../config/constants.h"
 #include "../screens/name_keyboard_maps.h"
 #include "../screens/profile_editor_pages.h"
@@ -12,16 +11,6 @@ namespace {
 
 ProfileEditorController* controller_from(lv_event_t* e) {
     return static_cast<ProfileEditorController*>(lv_event_get_user_data(e));
-}
-
-ProfileEditorItem make_item(const ProfileController& profiles, int index) {
-    ProfileEditorItem item;
-    item.name = profiles.get_profile_name(index);
-    item.weight = profiles.get_profile_weight(index);
-    item.time_seconds = profiles.get_profile_time(index);
-    item.selected = (index == profiles.get_current_profile());
-    item.on_home_screen = (index < profiles.get_home_profile_count());
-    return item;
 }
 
 // Shown instead of the add button once the board's profile limit is reached.
@@ -138,7 +127,7 @@ void ProfileEditorController::populate_list() {
     ProfileEditorItem items[USER_PROFILE_MAX_COUNT];
     const int count = profiles->get_profile_count();
     for (int i = 0; i < count; ++i) {
-        items[i] = make_item(*profiles, i);
+        items[i] = make_profile_editor_item(*profiles, i);
     }
     char limit_note[96];
     format_limit_note(*profiles, limit_note, sizeof(limit_note));
@@ -164,7 +153,7 @@ void ProfileEditorController::populate_detail() {
     if (selected_index_ >= profiles->get_profile_count()) {
         selected_index_ = profiles->get_profile_count() - 1;
     }
-    pages()->populate_detail(make_item(*profiles, selected_index_), profiles->can_delete_profile());
+    pages()->populate_detail(make_profile_editor_item(*profiles, selected_index_), profiles->can_delete_profile());
 }
 
 void ProfileEditorController::ensure_detail_page() {
@@ -236,32 +225,20 @@ void ProfileEditorController::add_profile() {
 }
 
 void ProfileEditorController::handle_key() {
-    lv_obj_t* keyboard = pages()->get_keyboard();
-    lv_obj_t* textarea = pages()->get_name_textarea();
-    const uint32_t button = lv_buttonmatrix_get_selected_button(keyboard);
-    if (button == LV_BUTTONMATRIX_BUTTON_NONE) {
+    using name_keyboard::KeyAction;
+    const KeyAction action = name_keyboard::handle_key(pages()->get_keyboard(), pages()->get_name_textarea());
+    if (action == KeyAction::NONE) {
         return;
     }
-    const char* key = lv_buttonmatrix_get_button_text(keyboard, button);
-    if (!key) {
-        return;
-    }
-
-    if (strcmp(key, LV_SYMBOL_OK) == 0) {
+    if (action == KeyAction::OK) {
         save_name();
         return;
     }
 
     pages()->set_name_error(false);
-    if (strcmp(key, LV_SYMBOL_UP) == 0) {
+    if (action == KeyAction::SHIFT) {
         upper_case_ = !upper_case_;
         pages()->set_keyboard_upper_case(upper_case_);
-    } else if (strcmp(key, LV_SYMBOL_BACKSPACE) == 0) {
-        lv_textarea_delete_char(textarea);
-    } else if (strcmp(key, name_keyboard::kSpaceKeyLabel) == 0) {
-        lv_textarea_add_char(textarea, ' ');
-    } else {
-        lv_textarea_add_text(textarea, key);
     }
 }
 

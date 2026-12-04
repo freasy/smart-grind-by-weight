@@ -77,13 +77,14 @@ bool ScreenTimeoutController::screensaver_allowed() const {
     }
     // Idle screens only: the ready screen (or dashboard), the menus and value editing
     const bool idle_screen = state->is_state(UIState::READY) || state->is_state(UIState::MENU) ||
-                             state->is_state(UIState::SETTINGS) || state->is_state(UIState::EDIT) ||
-                             (state->is_state(UIState::PROFILES) && !ui_manager_->profiles_keyboard_open());
-    // Not over the profile name keyboard either: it is the largest page, and
-    // internal RAM is tightest on the Waveshare while it is open.
+                             state->is_state(UIState::SETTINGS) || state->is_state(UIState::PROFILES) ||
+                             state->is_state(UIState::EDIT);
+    // Not over a profile name keyboard either (portrait name page or landscape
+    // profiles page): it is the largest page, and internal RAM is tightest
+    // while it is open.
     return idle_screen && !ui_manager_->motor_test_running_ &&
            !BlockingOperationOverlay::getInstance().is_operation_active() &&
-           !ui_manager_->menu_screen.get_profile_pages().has_name_page();
+           !ui_manager_->profiles_keyboard_open();
 }
 
 void ScreenTimeoutController::update_screensaver(uint32_t ms_since_touch, const WeightSensor* sensor) {

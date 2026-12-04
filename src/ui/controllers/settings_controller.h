@@ -17,7 +17,8 @@ enum class UIState;
 // page exists only while UIState::SETTINGS shows: it is built from the saved
 // settings on entry and deleted when the state is left. Every change goes
 // through SettingsActions, as in the menu; the bottom bar opens the menu's
-// pages and tools, which come back here (UIManager::settings_home_state()).
+// pages and tools and the landscape profiles page (ProfilesUIController),
+// which come back here (UIManager::settings_home_state()).
 // Only created together with the landscape dashboard.
 class SettingsUIController {
 public:
@@ -50,7 +51,7 @@ private:
     void request_orientation(int orientation);
     void open_menu_page(MenuPage page);
     void start_tool(void (MenuUIController::*menu_entry)());
-    // The profiles page (UIState::PROFILES) when UIManager::kLandscapeProfilesPage, else the menu's list.
+    // The landscape profiles page (UIState::PROFILES).
     void open_profiles();
     void return_to_dashboard();
 

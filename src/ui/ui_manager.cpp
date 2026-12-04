@@ -81,8 +81,10 @@ void UIManager::init(HardwareManager* hw_mgr, StateMachine* sm,
     
     initialized = true;
 
-    // Landscape: an uncalibrated boot lands on the Scale page instead of the calibration screen.
-    if (kLandscapeScalePage && is_dashboard_active() && state_machine->is_state(UIState::CALIBRATION)) {
+    // Landscape: an uncalibrated boot lands on the Scale page instead of the
+    // calibration screen. Leaving CALIBRATION cancels the run its entry started;
+    // the page starts its own.
+    if (is_dashboard_active() && state_machine->is_state(UIState::CALIBRATION)) {
         open_scale_page(ScaleEntrance::BOOT);
     }
 }
@@ -188,6 +190,12 @@ void UIManager::update() {
         case UIState::SETTINGS:
             if (settings_controller_) {
                 settings_controller_->update();
+            }
+            break;
+
+        case UIState::SCALE:
+            if (scale_controller_) {
+                scale_controller_->update();
             }
             break;
 #endif
@@ -302,7 +310,7 @@ void UIManager::switch_to_state(UIState new_state) {
             break;
 
         case UIState::SCALE:
-            // TASK 4 HOOK: the landscape Scale page builds itself here (reads scale_entrance());
+            // ScaleUIController builds its page (below; it reads scale_entrance());
             // every screen above stays hidden.
             break;
 
@@ -384,19 +392,36 @@ void UIManager::switch_to_state(UIState new_state) {
 }
 
 #if HW_DISPLAY_NATIVE_LAYOUT
-// The settings and profiles pages exist only while their state shows. The
-// page being left is deleted before the next one is built, so the two never
-// take internal RAM at the same time.
+// The settings, profiles and scale pages exist only while their state shows.
+// The page being left is deleted before the next one is built, so two of them
+// never take internal RAM at the same time. Each controller hears every state
+// change once: the others first (they delete their page), new_state's last.
 void UIManager::update_landscape_pages(UIState new_state) {
-    if (!settings_controller_ || !profiles_controller_) {
+    if (!settings_controller_ || !profiles_controller_ || !scale_controller_) {
         return;
     }
-    if (new_state == UIState::SETTINGS) {
-        profiles_controller_->on_state_changed(new_state);
+    if (new_state != UIState::SETTINGS) {
         settings_controller_->on_state_changed(new_state);
-    } else {
-        settings_controller_->on_state_changed(new_state);
+    }
+    if (new_state != UIState::PROFILES) {
         profiles_controller_->on_state_changed(new_state);
+    }
+    if (new_state != UIState::SCALE) {
+        scale_controller_->on_state_changed(new_state);
+    }
+
+    switch (new_state) {
+        case UIState::SETTINGS:
+            settings_controller_->on_state_changed(new_state);
+            break;
+        case UIState::PROFILES:
+            profiles_controller_->on_state_changed(new_state);
+            break;
+        case UIState::SCALE:
+            scale_controller_->on_state_changed(new_state);
+            break;
+        default:
+            break;
     }
 }
 #endif
@@ -407,10 +432,14 @@ void UIManager::open_scale_page(ScaleEntrance entrance) {
 }
 
 void UIManager::on_calibration_flow_changed() {
-    // TASK 4 HOOK: redraw the Scale page here when state is UIState::SCALE.
     if (state_machine->is_state(UIState::CALIBRATION) && calibration_controller_) {
         calibration_controller_->update();
     }
+#if HW_DISPLAY_NATIVE_LAYOUT
+    if (state_machine->is_state(UIState::SCALE) && scale_controller_) {
+        scale_controller_->update();
+    }
+#endif
 }
 
 bool UIManager::profiles_keyboard_open() const {
@@ -470,6 +499,7 @@ void UIManager::init_controllers() {
         dashboard_controller_ = std::make_unique<DashboardUIController>(this);
         settings_controller_ = std::make_unique<SettingsUIController>(this);
         profiles_controller_ = std::make_unique<ProfilesUIController>(this);
+        scale_controller_ = std::make_unique<ScaleUIController>(this);
     }
 #endif
 

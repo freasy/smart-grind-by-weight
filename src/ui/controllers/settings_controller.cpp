@@ -120,8 +120,9 @@ SettingsScreenHandlers SettingsUIController::make_handlers() {
     h.on_ble_changed = [](lv_event_t* e) { from(e)->actions().set_ble_enabled(is_checked(e)); };
     h.on_ble_startup_changed = [](lv_event_t* e) { from(e)->actions().set_ble_startup(is_checked(e)); };
 
-    // Bar: the menu's pages, and its tools through the menu's own entry points.
-    // The buttons that need a load cell are disabled in time-only mode.
+    // Bar: the landscape scale and profiles pages, the menu's other pages, and
+    // its tools through the menu's own entry points. The buttons that need a
+    // load cell are disabled in time-only mode.
     h.on_scale_clicked = [](lv_event_t* e) { from(e)->open_scale(); };
     h.on_calibrate_clicked = [](lv_event_t* e) { from(e)->open_calibrate(); };
     h.on_tune_pulses_clicked = [](lv_event_t* e) { from(e)->start_tool(&MenuUIController::handle_autotune); };
@@ -187,27 +188,20 @@ void SettingsUIController::open_menu_page(MenuPage page) {
     });
 }
 
-// Scale and Calibrate: the landscape Scale page, or (kLandscapeScalePage off)
-// the menu's Scale page and the menu's calibration entry as before.
+// Scale and Calibrate open the landscape Scale page (ScaleUIController): Scale
+// at rest after a tare, Calibrate with a calibration running from step 1. Its
+// "< Settings" comes back to SETTINGS.
 void SettingsUIController::open_scale() {
-    if (!UIManager::kLandscapeScalePage) {
-        open_menu_page(MenuPage::SCALE);
-        return;
-    }
     run_after_event([this]() { ui_manager_->open_scale_page(ScaleEntrance::AT_REST); });
 }
 
 void SettingsUIController::open_calibrate() {
-    if (!UIManager::kLandscapeScalePage) {
-        start_tool(&MenuUIController::handle_calibrate);
-        return;
-    }
     run_after_event([this]() { ui_manager_->open_scale_page(ScaleEntrance::CALIBRATE); });
 }
 
-// Calibrate, Tune Pulses and Motor Test start exactly as from the menu's Tools
-// items and come back to settings_home_state(), i.e. this page. The Motor Test
-// runs on top of the page (its dialog returns to SETTINGS).
+// Tune Pulses and Motor Test start exactly as from the menu's Tools items and
+// come back to settings_home_state(), i.e. this page. The Motor Test runs on
+// top of the page (its dialog returns to SETTINGS).
 void SettingsUIController::start_tool(void (MenuUIController::*menu_entry)()) {
     run_after_event([this, menu_entry]() {
         if (MenuUIController* menu = ui_manager_->menu_controller_.get()) {

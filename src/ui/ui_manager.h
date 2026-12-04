@@ -43,6 +43,7 @@
 #include "controllers/dashboard_controller.h"
 #include "controllers/settings_controller.h"
 #include "controllers/profiles_controller.h"
+#include "controllers/scale_controller.h"
 #endif
 
 /*
@@ -165,16 +166,14 @@ public:
     // Opens the EDIT screen for one profile's weight or time target.
     void begin_profile_edit(int profile_index, GrindMode mode, UIState return_state);
 
-    // The load-cell calibration shown by the calibration screen. Leaving
-    // UIState::CALIBRATION by any path cancels a running calibration.
+    // The load-cell calibration shown by the calibration screen (portrait) or
+    // the landscape Scale page. Leaving UIState::CALIBRATION or UIState::SCALE
+    // by any path cancels a running calibration.
     CalibrationFlow& calibration_flow() { return *calibration_flow_; }
     const CalibrationFlow& calibration_flow() const { return *calibration_flow_; }
 
-    // Master switch of the landscape Scale + Calibrate page (UIState::SCALE).
-    // Off: the settings bar's Scale opens the menu's Scale page, Calibrate the
-    // calibration screen, and an uncalibrated boot stays on CALIBRATION.
-    static constexpr bool kLandscapeScalePage = false;
-    // Switches to UIState::SCALE; the page reads scale_entrance().
+    // Switches to UIState::SCALE, the landscape Scale + Calibrate page (only
+    // with the dashboard); the page reads scale_entrance().
     void open_scale_page(ScaleEntrance entrance);
     ScaleEntrance scale_entrance() const { return scale_entrance_; }
 
@@ -221,15 +220,18 @@ private:
 #if HW_DISPLAY_NATIVE_LAYOUT
     // Landscape dashboard on the big display (replaces the ready and grinding
     // screens), its one-page settings (UIState::SETTINGS, replaces the menu's
-    // settings) and profiles (UIState::PROFILES, replaces the menu's profile
-    // pages); only created when the display is landscape at boot.
+    // settings), profiles (UIState::PROFILES, replaces the menu's profile
+    // pages) and scale (UIState::SCALE, replaces the menu's Scale page and the
+    // calibration screen); only created when the display is landscape at boot.
     friend class DashboardUIController;
     friend class SettingsUIController;
     friend class ProfilesUIController;
+    friend class ScaleUIController;
     std::unique_ptr<DashboardUIController> dashboard_controller_;
     std::unique_ptr<SettingsUIController> settings_controller_;
     std::unique_ptr<ProfilesUIController> profiles_controller_;
-    // Builds the settings or profiles page for its state and deletes the other.
+    std::unique_ptr<ScaleUIController> scale_controller_;
+    // Builds the landscape page of new_state (if it has one) after deleting the others.
     void update_landscape_pages(UIState new_state);
 
 public:

@@ -209,6 +209,14 @@ public:
     bool is_dashboard_active() const { return false; }
 #endif
 
+    // Open the landscape profiles page (UIState::PROFILES) from the settings
+    // page's Profiles button; false keeps the menu's profile list.
+    static constexpr bool kLandscapeProfilesPage = false;
+
+    // True while the profile name keyboard is open on the landscape profiles
+    // page (the screensaver stays off then). Task 4 implements it.
+    bool profiles_keyboard_open() const { return false; }
+
     // Where "back to the settings" leads: the settings page in landscape, else the menu.
     UIState settings_home_state() const {
         return is_dashboard_active() ? UIState::SETTINGS : UIState::MENU;

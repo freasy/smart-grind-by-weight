@@ -276,6 +276,10 @@ void UIManager::switch_to_state(UIState new_state) {
             // SettingsUIController builds its page (below); every screen above stays hidden.
             break;
 
+        case UIState::PROFILES:
+            // ProfilesUIController shows its page here (Task 4); every screen above stays hidden.
+            break;
+
         case UIState::CALIBRATION: {
             float saved_cal_weight = hardware_manager->get_weight_sensor()->get_saved_calibration_weight();
             calibration_screen.show();

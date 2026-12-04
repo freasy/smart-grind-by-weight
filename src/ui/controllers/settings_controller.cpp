@@ -126,7 +126,7 @@ SettingsScreenHandlers SettingsUIController::make_handlers() {
     h.on_calibrate_clicked = [](lv_event_t* e) { from(e)->start_tool(&MenuUIController::handle_calibrate); };
     h.on_tune_pulses_clicked = [](lv_event_t* e) { from(e)->start_tool(&MenuUIController::handle_autotune); };
     h.on_motor_test_clicked = [](lv_event_t* e) { from(e)->start_tool(&MenuUIController::handle_motor_test); };
-    h.on_profiles_clicked = [](lv_event_t* e) { from(e)->open_menu_page(MenuPage::PROFILES); };
+    h.on_profiles_clicked = [](lv_event_t* e) { from(e)->open_profiles(); };
     h.on_diagnostics_clicked = [](lv_event_t* e) { from(e)->open_menu_page(MenuPage::DIAGNOSTICS); };
     h.on_system_info_clicked = [](lv_event_t* e) { from(e)->open_menu_page(MenuPage::SYSTEM_INFO); };
     h.on_logs_data_clicked = [](lv_event_t* e) { from(e)->open_menu_page(MenuPage::LOGS_DATA); };
@@ -196,6 +196,14 @@ void SettingsUIController::start_tool(void (MenuUIController::*menu_entry)()) {
             (menu->*menu_entry)();
         }
     });
+}
+
+void SettingsUIController::open_profiles() {
+    if (!UIManager::kLandscapeProfilesPage) {
+        open_menu_page(MenuPage::PROFILES);
+        return;
+    }
+    run_after_event([this]() { ui_manager_->switch_to_state(UIState::PROFILES); });
 }
 
 void SettingsUIController::return_to_dashboard() {

@@ -50,6 +50,8 @@ private:
     void request_orientation(int orientation);
     void open_menu_page(MenuPage page);
     void start_tool(void (MenuUIController::*menu_entry)());
+    // The profiles page (UIState::PROFILES) when UIManager::kLandscapeProfilesPage, else the menu's list.
+    void open_profiles();
     void return_to_dashboard();
 
     // Runs `action` on the next LVGL cycle, if the page still shows. Leaving

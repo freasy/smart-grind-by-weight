@@ -481,6 +481,11 @@ The bar at the bottom opens Scale, Calibrate, Tune Pulses, Motor Test, Profiles,
 - **Delete** asks for confirmation; the last profile cannot be deleted.
 - Without a load cell, Weight is greyed ("Weight needs a load cell.").
 
+**Scale and calibration on the Guition in landscape:** Settings → **Scale** or **Calibrate** opens one page.
+- Left: the live weight with **TARE** (opening via Scale tares once), and the load-cell health: calibrated yes/no, noise, raw reading, calibration factor.
+- Right: **Start** runs the calibration in four steps: remove all weight (Tare & next), place a known weight and set its value with − / + (hold for fast; Calibrate unlocks once the scale sees the weight), hands off while the scale settles (Next), done (Finish). **Cancel** stops it in steps 1–3. While it runs, TARE is off and the screensaver stays away.
+- **Calibrate** opens the page with the first step already running. If the scale is not calibrated at boot, the page opens that way by itself; Finish then goes to the main screen.
+
 ---
 
 ## ⚡ Automated Grind Flow

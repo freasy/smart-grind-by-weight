@@ -106,6 +106,9 @@ void MenuScreen::create_menu_ui() {
     lv_obj_set_style_min_height(back_chevron, title_target_height, 0);
     lv_obj_set_style_pad_top(back_chevron, title_padding, 0);
     lv_obj_set_style_pad_bottom(back_chevron, title_padding, 0);
+    // LVGL gives the back button a flex row with the default placement (top): centre
+    // the arrow vertically, level with the title.
+    lv_obj_set_flex_align(back_chevron, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
     // Force layout update to get proper chevron dimensions
     lv_obj_update_layout(header);

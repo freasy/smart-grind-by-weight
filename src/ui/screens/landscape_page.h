@@ -81,11 +81,15 @@ void set_label_text_if_changed(lv_obj_t* label, const char* text);
 
 // ---- Style definitions (for <page>_screen_styles.cpp) ------------------------
 
-// Flex layout; rows centre their items vertically.
+// Flex layout; rows centre their items vertically. A row that does not wrap has
+// one track, only as tall as its tallest child: cross_place centres the items in
+// that track, and the track place CENTER puts the track in the middle of the box,
+// so a label in a taller button or row sits in its vertical middle. (Content-sized
+// boxes have no free space: LVGL places their track at the start anyway.)
 #define LANDSCAPE_FLEX(flow, main_place, cross_place)                                               \
     LV_STYLE_CONST_LAYOUT(LV_LAYOUT_FLEX), LV_STYLE_CONST_FLEX_FLOW(flow),                          \
         LV_STYLE_CONST_FLEX_MAIN_PLACE(main_place), LV_STYLE_CONST_FLEX_CROSS_PLACE(cross_place),   \
-        LV_STYLE_CONST_FLEX_TRACK_PLACE(LV_FLEX_ALIGN_START)
+        LV_STYLE_CONST_FLEX_TRACK_PLACE(LV_FLEX_ALIGN_CENTER)
 #define LANDSCAPE_FLEX_ROW(main_place) LANDSCAPE_FLEX(LV_FLEX_FLOW_ROW, main_place, LV_FLEX_ALIGN_CENTER)
 #define LANDSCAPE_FLEX_COLUMN(cross_place) LANDSCAPE_FLEX(LV_FLEX_FLOW_COLUMN, LV_FLEX_ALIGN_START, cross_place)
 

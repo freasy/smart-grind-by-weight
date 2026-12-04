@@ -95,6 +95,9 @@ public:
     void set_noise(NoiseStatus status, unsigned seconds_left, float std_dev_g);
     // Step COMPLETE: the weight measured with the new factor.
     void set_done_weight(float g);
+    // The back button reads "< Home" (the boot entrance leaves for the main screen)
+    // or "< Settings". Fixed texts, not copied.
+    void set_back_to_home(bool home);
 
 private:
     // Every object of the page; destroy() resets them all at once.
@@ -155,6 +158,8 @@ private:
     lv_event_cb_t on_event_ = nullptr;
     Widgets widgets_{};
     bool running_shown_ = false;
+    bool reading_shown_ = false;  // set_reading() has shown shown_reading_
+    int32_t shown_reading_ = 0;
     int shown_step_ = -1;  // the step apply_step() last laid out; -1: none yet
 };
 

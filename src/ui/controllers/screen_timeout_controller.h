@@ -17,6 +17,7 @@ public:
 
     void register_events();
     void update();
+    bool screensaver_visible() const { return screensaver_.is_visible(); }
 
 private:
     bool screensaver_allowed() const;

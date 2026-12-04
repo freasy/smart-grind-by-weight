@@ -27,6 +27,10 @@
     #define DEBUG_SIMULATE_BROWNOUT_BOOT 0                                         // Bench test: 1 = every boot acts as if the last reset was a brownout (Guition backlight held at 100 %); default off
 #endif
 
+#ifndef DEBUG_CLEAR_CALIBRATION_ON_BOOT
+    #define DEBUG_CLEAR_CALIBRATION_ON_BOOT 0                                      // Bench aid: 1 = clears the stored "calibrated" flag at boot so the uncalibrated boot path can be tested; never ship with 1
+#endif
+
 #ifndef DEBUG_ENABLE_GRINDER_BACKGROUND_INDICATOR
     #define DEBUG_ENABLE_GRINDER_BACKGROUND_INDICATOR 0                             // 1 = background turns dark yellow while the motor runs (debug); default off
 #endif

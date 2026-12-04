@@ -22,6 +22,9 @@ CalibrationFlow::CalibrationFlow(UIManager* manager)
     : ui_manager_(manager) {}
 
 void CalibrationFlow::start(float known_weight_g) {
+    if (running_ && step_ == CalibrationStep::NOISE_CHECK) {
+        restore_calibration_snapshot();  // starting over leaves the unfinished run
+    }
     ++run_;  // completions of an earlier run are ignored from now on
     running_ = true;
     known_weight_g_ = known_weight_g;
@@ -36,6 +39,9 @@ void CalibrationFlow::start(float known_weight_g) {
 void CalibrationFlow::cancel() {
     if (!running_) {
         return;
+    }
+    if (step_ == CalibrationStep::NOISE_CHECK) {
+        restore_calibration_snapshot();  // calibrated, not finished: keep the old calibration
     }
     end_run();
     ui_manager_->refresh_auto_action_settings();
@@ -163,9 +169,17 @@ void CalibrationFlow::begin_tare() {
 
 void CalibrationFlow::begin_calibration() {
     const uint32_t run = run_;
+    if (WeightSensor* sensor = weight_sensor()) {
+        snapshot_ = {true, run, sensor->get_calibration_factor(), sensor->get_saved_calibration_weight()};
+    }
     UIOperations::execute_calibration(ui_manager_->get_hardware_manager(), known_weight_g_, [this, run]() {
         if (!is_current_run(run)) {
-            return;  // cancelled or started over meanwhile
+            // Cancelled or started over meanwhile, but calibrate() has stored its
+            // factor by now: put the earlier calibration back.
+            if (snapshot_.run == run) {
+                restore_calibration_snapshot();
+            }
+            return;
         }
         enter_step(CalibrationStep::NOISE_CHECK);
         ui_manager_->refresh_auto_action_settings();
@@ -173,7 +187,18 @@ void CalibrationFlow::begin_calibration() {
     });
 }
 
+void CalibrationFlow::restore_calibration_snapshot() {
+    if (!snapshot_.valid) {
+        return;
+    }
+    snapshot_.valid = false;
+    if (WeightSensor* sensor = weight_sensor()) {
+        sensor->restore_calibration(snapshot_.factor, snapshot_.known_weight_g);
+    }
+}
+
 void CalibrationFlow::complete() {
+    snapshot_.valid = false;  // the new calibration is kept
     WeightSensor* sensor = weight_sensor();
     if (sensor) {
         sensor->set_calibrated(true);

@@ -247,6 +247,11 @@ public:
     // screensaver stays off then.
     bool profiles_keyboard_open() const;
 
+    // True while the screensaver covers the screen.
+    bool is_screensaver_visible() const {
+        return screen_timeout_controller_ && screen_timeout_controller_->screensaver_visible();
+    }
+
     // Where "back to the settings" leads: the settings page in landscape, else the menu.
     UIState settings_home_state() const {
         return is_dashboard_active() ? UIState::SETTINGS : UIState::MENU;

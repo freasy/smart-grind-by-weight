@@ -129,6 +129,9 @@ public:
     // Calibration
     void calibrate(float known_weight);
     void set_calibration_factor(float factor);
+    // Puts back a factor and known weight read before calibrate() (in memory and
+    // in the stored hx_cal / hx_wt). The mock load cell keeps its fixed factor.
+    void restore_calibration(float factor, float known_weight);
     void set_zero_offset(int32_t offset);
     
     // Core data acquisition and processing

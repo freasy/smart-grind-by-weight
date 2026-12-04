@@ -40,8 +40,10 @@ public:
 
     // Starts a run at CalibrationStep::EMPTY (a running one starts over).
     void start(float known_weight_g);
-    // Ends the run without further steps. A factor stored in WEIGHT stays
-    // stored; the calibrated flag is only set by NOISE_CHECK's action.
+    // Ends the run without further steps. A run that calibrated (NOISE_CHECK) but
+    // did not finish gets the earlier factor and known weight back, also when the
+    // calibration completes after the cancel; the calibrated flag is only set by
+    // NOISE_CHECK's action.
     void cancel();
     // The current step's action, ignored while action_enabled() is false:
     // EMPTY tare & next, WEIGHT calibrate, NOISE_CHECK next (sets the
@@ -82,6 +84,9 @@ private:
     void enter_step(CalibrationStep step);
     void begin_tare();
     void begin_calibration();
+    // The calibration `run` started: put its snapshot back if the run is gone or
+    // was left before Finish.
+    void restore_calibration_snapshot();
     void complete();
     void end_run();
 
@@ -100,6 +105,15 @@ private:
     uint32_t revision_ = 0;
     bool running_ = false;
     CalibrationStep step_ = CalibrationStep::EMPTY;
+
+    // The calibration before the WEIGHT step's Calibrate (what calibrate() overwrites).
+    struct CalibrationSnapshot {
+        bool valid = false;
+        uint32_t run = 0;
+        float factor = 0.0f;
+        float known_weight_g = 0.0f;
+    };
+    CalibrationSnapshot snapshot_;
 
     float known_weight_g_ = 0.0f;
     int32_t baseline_adc_ = 0;   // raw ADC right after the tare (EMPTY)

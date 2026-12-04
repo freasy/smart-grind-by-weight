@@ -312,6 +312,15 @@ void WeightSensor::calibrate(float known_weight) {
     LOG_BLE("Calibration completed. New factor: %.2f\n", cal_factor);
 }
 
+void WeightSensor::restore_calibration(float factor, float known_weight) {
+    set_calibration_factor(factor);  // the mock keeps its fixed factor
+    save_calibration();              // both saves are skipped by the mock
+    save_calibration_weight(known_weight);
+    raw_filter.clear_all_samples();
+    raw_filter.reset_display_filter();
+    LOG_BLE("Calibration restored. Factor: %.2f\n", cal_factor);
+}
+
 void WeightSensor::set_calibration_factor(float factor) {
 #if DEBUG_ENABLE_LOADCELL_MOCK
     cal_factor = DEBUG_MOCK_CAL_FACTOR;
@@ -611,6 +620,16 @@ bool WeightSensor::is_calibrated() const {
         }
 
         if (prefs_opened) {
+#if DEBUG_CLEAR_CALIBRATION_ON_BOOT
+            // Bench aid: the first read after boot finds the flag cleared. This first read opens
+            // the namespace read-write (calibration_namespace_initialized_ is false after init()).
+            static bool flag_cleared_this_boot = false;
+            if (!flag_cleared_this_boot) {
+                flag_cleared_this_boot = true;
+                load_cell_prefs.putBool("calibrated", false);
+                LOG_BLE("[DEBUG] DEBUG_CLEAR_CALIBRATION_ON_BOOT: calibrated flag cleared\n");
+            }
+#endif
             calibration_flag_value_ = load_cell_prefs.getBool("calibrated", false);
             load_cell_prefs.end();
         } else {

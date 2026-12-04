@@ -16,6 +16,9 @@ using landscape_page::set_static_text_if_changed;
 
 namespace {
 // States that switch a constant style on (no style list change, no redraw when unchanged).
+// The back button leads to the Settings menu, or at the boot entrance to the main screen.
+constexpr const char* kBackToSettingsText = LV_SYMBOL_LEFT " Settings";
+
 constexpr lv_state_t kStepDoneState = LV_STATE_CHECKED;
 constexpr lv_state_t kStepCurrentState = LV_STATE_USER_1;
 
@@ -116,11 +119,19 @@ void ScaleScreen::destroy() {
     widgets_ = Widgets{};
     running_shown_ = false;
     shown_step_ = -1;
+    reading_shown_ = false;
+}
+
+void ScaleScreen::set_back_to_home(bool home) {
+    if (is_created()) {
+        set_static_text_if_changed(lv_obj_get_child(widgets_.back_button, 0),
+                                   home ? LV_SYMBOL_LEFT " Home" : kBackToSettingsText);
+    }
 }
 
 void ScaleScreen::create_top_bar(lv_obj_t* parent) {
     lv_obj_t* bar = create_container(parent, page::kTopBar);
-    widgets_.back_button = create_page_button(bar, LV_SYMBOL_LEFT " Settings", page::kBackButton);
+    widgets_.back_button = create_page_button(bar, kBackToSettingsText, page::kBackButton);
     create_label(bar, "Scale", &page::kTitle);
 }
 
@@ -321,6 +332,11 @@ void ScaleScreen::set_reading(int32_t raw) {
     if (!is_created()) {
         return;
     }
+    if (reading_shown_ && raw == shown_reading_) {
+        return;
+    }
+    reading_shown_ = true;
+    shown_reading_ = raw;
     char text[kValueTextSize];
     std::snprintf(text, sizeof(text), "Reading " SYS_RAW_VALUE_FORMAT, static_cast<long>(raw));
     set_label_text_if_changed(widgets_.reading, text);

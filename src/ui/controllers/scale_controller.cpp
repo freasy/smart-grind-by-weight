@@ -58,17 +58,29 @@ void ScaleUIController::update() {
     if (flow().revision() != drawn_revision_) {
         draw_calibration();
     }
+    if (ui_manager_->is_screensaver_visible()) {
+        // Nobody sees the page: no live reads. One refresh when it wakes.
+        refresh_live_ = true;
+        refresh_health_ = true;
+        return;
+    }
     show_scale_values();
 }
 
 // ---- Page ---------------------------------------------------------------------
 
+// A dialog (OTA, export, ...) that returns to SCALE builds the page again with
+// the stored entrance, on purpose: the same as the portrait calibration, which
+// starts over after such a dialog.
 void ScaleUIController::open_page() {
     const ScaleEntrance entrance = ui_manager_->scale_entrance();
+    HardwareManager* hardware = ui_manager_->get_hardware_manager();
+    const bool has_load_cell = hardware && hardware->has_load_cell();
     boot_entrance_ = entrance == ScaleEntrance::BOOT;
 
     screen_.create(on_page_event, this);
-    if (entrance != ScaleEntrance::AT_REST) {
+    screen_.set_back_to_home(boot_entrance_);
+    if (has_load_cell && entrance != ScaleEntrance::AT_REST) {
         // Calibrate, or the boot without calibration: step 1 (which tares itself).
         // The boot entrance gets a new run here: leaving CALIBRATION for this page
         // cancelled the one the boot state started.
@@ -80,7 +92,7 @@ void ScaleUIController::open_page() {
     show_scale_values();
     log_internal_heap("scale page opened");
 
-    if (entrance == ScaleEntrance::AT_REST) {
+    if (has_load_cell && entrance == ScaleEntrance::AT_REST) {
         tare();  // once, as the menu's Scale page does when it opens
     }
 }
@@ -285,7 +297,8 @@ void ScaleUIController::confirm_step() {
     }
 }
 
-// Every step: no further steps; a factor stored by Calibrate stays stored.
+// Every step: no further steps; once Calibrate stored a new factor, the flow
+// restores the previous calibration (CalibrationFlow::cancel).
 void ScaleUIController::cancel_calibration() {
     CalibrationFlow& flow = this->flow();
     if (!flow.running()) {

@@ -23,6 +23,7 @@ const char* StateMachine::get_state_name(UIState state) const {
         case UIState::MENU: return "MENU";
         case UIState::SETTINGS: return "SETTINGS";
         case UIState::PROFILES: return "PROFILES";
+        case UIState::SCALE: return "SCALE";
         case UIState::CALIBRATION: return "CALIBRATION";
         case UIState::CONFIRM: return "CONFIRM";
         case UIState::PURGE_CONFIRM: return "PURGE_CONFIRM";

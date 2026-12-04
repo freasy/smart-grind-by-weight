@@ -50,6 +50,8 @@ private:
     void request_load_cell(bool installed);
     void request_orientation(int orientation);
     void open_menu_page(MenuPage page);
+    void open_scale();
+    void open_calibrate();
     void start_tool(void (MenuUIController::*menu_entry)());
     // The landscape profiles page (UIState::PROFILES).
     void open_profiles();

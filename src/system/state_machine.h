@@ -9,6 +9,7 @@ enum class UIState {
     MENU,
     SETTINGS,  // landscape settings page (Guition dashboard); the Waveshare never enters it
     PROFILES,  // landscape profiles page (Guition dashboard); the Waveshare never enters it
+    SCALE,     // landscape scale + calibrate page (Guition dashboard); the Waveshare never enters it
     CALIBRATION,
     CONFIRM,
     PURGE_CONFIRM,

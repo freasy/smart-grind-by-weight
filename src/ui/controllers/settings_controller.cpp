@@ -122,8 +122,8 @@ SettingsScreenHandlers SettingsUIController::make_handlers() {
 
     // Bar: the menu's pages, and its tools through the menu's own entry points.
     // The buttons that need a load cell are disabled in time-only mode.
-    h.on_scale_clicked = [](lv_event_t* e) { from(e)->open_menu_page(MenuPage::SCALE); };
-    h.on_calibrate_clicked = [](lv_event_t* e) { from(e)->start_tool(&MenuUIController::handle_calibrate); };
+    h.on_scale_clicked = [](lv_event_t* e) { from(e)->open_scale(); };
+    h.on_calibrate_clicked = [](lv_event_t* e) { from(e)->open_calibrate(); };
     h.on_tune_pulses_clicked = [](lv_event_t* e) { from(e)->start_tool(&MenuUIController::handle_autotune); };
     h.on_motor_test_clicked = [](lv_event_t* e) { from(e)->start_tool(&MenuUIController::handle_motor_test); };
     h.on_profiles_clicked = [](lv_event_t* e) { from(e)->open_profiles(); };
@@ -185,6 +185,24 @@ void SettingsUIController::open_menu_page(MenuPage page) {
         ui_manager_->switch_to_state(UIState::MENU);
         menu.open_page(page);
     });
+}
+
+// Scale and Calibrate: the landscape Scale page, or (kLandscapeScalePage off)
+// the menu's Scale page and the menu's calibration entry as before.
+void SettingsUIController::open_scale() {
+    if (!UIManager::kLandscapeScalePage) {
+        open_menu_page(MenuPage::SCALE);
+        return;
+    }
+    run_after_event([this]() { ui_manager_->open_scale_page(ScaleEntrance::AT_REST); });
+}
+
+void SettingsUIController::open_calibrate() {
+    if (!UIManager::kLandscapeScalePage) {
+        start_tool(&MenuUIController::handle_calibrate);
+        return;
+    }
+    run_after_event([this]() { ui_manager_->open_scale_page(ScaleEntrance::CALIBRATE); });
 }
 
 // Calibrate, Tune Pulses and Motor Test start exactly as from the menu's Tools

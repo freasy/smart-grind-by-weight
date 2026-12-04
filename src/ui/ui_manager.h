@@ -59,6 +59,11 @@
  * - Stage 4 (6s+): 20.3g/s (64ms intervals, 13x multiplier)
  */
 
+// How the landscape Scale page was opened: from the settings bar's Scale
+// (AT_REST) or Calibrate (CALIBRATE) button, or as the boot screen of an
+// uncalibrated device (BOOT).
+enum class ScaleEntrance { AT_REST, CALIBRATE, BOOT };
+
 class UIManager {
     friend class ReadyUIController;
     friend class EditUIController;
@@ -165,6 +170,14 @@ public:
     CalibrationFlow& calibration_flow() { return *calibration_flow_; }
     const CalibrationFlow& calibration_flow() const { return *calibration_flow_; }
 
+    // Master switch of the landscape Scale + Calibrate page (UIState::SCALE).
+    // Off: the settings bar's Scale opens the menu's Scale page, Calibrate the
+    // calibration screen, and an uncalibrated boot stays on CALIBRATION.
+    static constexpr bool kLandscapeScalePage = false;
+    // Switches to UIState::SCALE; the page reads scale_entrance().
+    void open_scale_page(ScaleEntrance entrance);
+    ScaleEntrance scale_entrance() const { return scale_entrance_; }
+
     // The screen background turns dark green while the Motor Test runs, as during a grind.
     void set_motor_test_running(bool running);
     // Debug option (DEBUG_ENABLE_GRINDER_BACKGROUND_INDICATOR): motor on/off from the grinder.
@@ -185,6 +198,7 @@ private:
     // A tare or calibration of the flow completed (overlay timer): the screen
     // showing the flow redraws now, in the frame the overlay closes.
     void on_calibration_flow_changed();
+    ScaleEntrance scale_entrance_ = ScaleEntrance::AT_REST;
     bool interrupted_grind_check_done_ = false;
     bool load_cell_check_done_ = false;
     

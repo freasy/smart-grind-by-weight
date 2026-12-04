@@ -80,6 +80,11 @@ void UIManager::init(HardwareManager* hw_mgr, StateMachine* sm,
     
     
     initialized = true;
+
+    // Landscape: an uncalibrated boot lands on the Scale page instead of the calibration screen.
+    if (kLandscapeScalePage && is_dashboard_active() && state_machine->is_state(UIState::CALIBRATION)) {
+        open_scale_page(ScaleEntrance::BOOT);
+    }
 }
 
 void UIManager::create_ui() {
@@ -230,7 +235,10 @@ void UIManager::switch_to_state(UIState new_state) {
     // Leaving the calibration screen any other way than its buttons (OTA,
     // data export, a dialog) ends its run like Cancel; a tare or calibration
     // still in progress then no longer moves it on.
-    if (previous_state == UIState::CALIBRATION && new_state != UIState::CALIBRATION && calibration_flow_) {
+    // The same holds for the landscape Scale page, which runs the flow itself.
+    const bool left_calibration_screen = previous_state == UIState::CALIBRATION && new_state != UIState::CALIBRATION;
+    const bool left_scale_page = previous_state == UIState::SCALE && new_state != UIState::SCALE;
+    if ((left_calibration_screen || left_scale_page) && calibration_flow_) {
         calibration_flow_->cancel();
     }
 
@@ -291,6 +299,11 @@ void UIManager::switch_to_state(UIState new_state) {
 
         case UIState::PROFILES:
             // ProfilesUIController builds its page (below); every screen above stays hidden.
+            break;
+
+        case UIState::SCALE:
+            // TASK 4 HOOK: the landscape Scale page builds itself here (reads scale_entrance());
+            // every screen above stays hidden.
             break;
 
         case UIState::CALIBRATION: {
@@ -388,7 +401,13 @@ void UIManager::update_landscape_pages(UIState new_state) {
 }
 #endif
 
+void UIManager::open_scale_page(ScaleEntrance entrance) {
+    scale_entrance_ = entrance;
+    switch_to_state(UIState::SCALE);
+}
+
 void UIManager::on_calibration_flow_changed() {
+    // TASK 4 HOOK: redraw the Scale page here when state is UIState::SCALE.
     if (state_machine->is_state(UIState::CALIBRATION) && calibration_controller_) {
         calibration_controller_->update();
     }
@@ -538,7 +557,8 @@ void UIManager::check_missing_load_cell() {
         return;
     }
     // Wait for a screen the dialog can return to.
-    if (!state_machine->is_state(UIState::READY) && !state_machine->is_state(UIState::CALIBRATION)) {
+    if (!state_machine->is_state(UIState::READY) && !state_machine->is_state(UIState::CALIBRATION) &&
+        !state_machine->is_state(UIState::SCALE)) {
         return;
     }
 
@@ -599,7 +619,8 @@ void UIManager::update_auto_actions() {
     }
 
     const UIState current_state = state_machine->get_current_state();
-    if (current_state == UIState::GRINDING || current_state == UIState::CALIBRATION) {
+    if (current_state == UIState::GRINDING || current_state == UIState::CALIBRATION ||
+        current_state == UIState::SCALE) {
         return;
     }
 

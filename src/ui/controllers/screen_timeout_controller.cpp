@@ -79,10 +79,13 @@ bool ScreenTimeoutController::screensaver_allowed() const {
     const bool idle_screen = state->is_state(UIState::READY) || state->is_state(UIState::MENU) ||
                              state->is_state(UIState::SETTINGS) || state->is_state(UIState::PROFILES) ||
                              state->is_state(UIState::EDIT);
+    // The scale page only while no calibration runs (it needs the scale undisturbed
+    // and its prompts on screen)
+    const bool scale_idle = state->is_state(UIState::SCALE) && !ui_manager_->calibration_flow().running();
     // Not over a profile name keyboard either (portrait name page or landscape
     // profiles page): it is the largest page, and internal RAM is tightest
     // while it is open.
-    return idle_screen && !ui_manager_->motor_test_running_ &&
+    return (idle_screen || scale_idle) && !ui_manager_->motor_test_running_ &&
            !BlockingOperationOverlay::getInstance().is_operation_active() &&
            !ui_manager_->profiles_keyboard_open();
 }

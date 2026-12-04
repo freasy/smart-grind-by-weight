@@ -138,6 +138,7 @@ void GrindingUIController::on_state_changed(UIState new_state) {
         case UIState::MENU:
         case UIState::SETTINGS:
         case UIState::PROFILES:
+        case UIState::SCALE:
         case UIState::CALIBRATION:
         case UIState::CONFIRM:
         case UIState::OTA_UPDATE:

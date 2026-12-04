@@ -473,6 +473,14 @@ During Grinding:
 
 The bar at the bottom opens Scale, Calibrate, Tune Pulses, Motor Test, Profiles, Diagnostics, System Info, Logs & Data and Stats; Back (or the end of a tool) returns to the settings page, **Done** to the dashboard. Without a load cell the load-cell controls are greyed as in the menu and the title bar says "Needs a load cell". The Logging switch stays on Logs & Data. In portrait and on the Waveshare the menu above is unchanged.
 
+**Profiles on the Guition in landscape:** Settings → **Profiles** opens one page: your profiles on the left, the selected one on the right.
+- Tap a profile on the left to edit it (this does not change which profile the dashboard uses; the active one is shown in blue with a dot).
+- **− / +** change Weight and Time by one step; hold to change them quickly. Changes are saved automatically about a second after your last tap, and when you pick another profile or leave the page.
+- **Rename** opens a full-width keyboard (OK top right, Cancel top left; a name cannot be empty).
+- **+ Add** copies the profile you are editing and asks for a name right away (up to 8 profiles).
+- **Delete** asks for confirmation; the last profile cannot be deleted.
+- Without a load cell, Weight is greyed ("Weight needs a load cell.").
+
 ---
 
 ## ⚡ Automated Grind Flow

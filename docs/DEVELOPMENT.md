@@ -100,7 +100,7 @@ The firmware also runs on the **Guition JC8048W550** (ESP32-S3 N16R8, 5" 800x480
 | Env | Use |
 |---|---|
 | `guition-jc8048w550-mock` | Test bench: simulated load cell and motor (grind time shown top left). **Use this one.** |
-| `guition-jc8048w550` | Real-hardware build with the provisional pin map below. Builds and is safe to flash on the bare board, but nothing is wired yet. |
+| `guition-jc8048w550` | Real-hardware build with the pin map below: on the K6 station the DRI0042 motor driver and the HX711 are wired to it. Also safe to flash on the bare board. |
 
 Board selection is compile-time: the Guition envs set `-DHW_BOARD_GUITION_JC8048W550`, which makes `src/config/hardware.h` pull in `src/config/boards/guition_jc8048w550.h` and compiles `display_manager_rgb.cpp` + `rgb_panel_driver.cpp` / `touch_driver_gt911.cpp` instead of the Waveshare drivers. The Waveshare envs are unchanged.
 
@@ -208,8 +208,9 @@ python3 tools/grinder.py info --device GrindByWeight-5in
 | Motor IN1 | 11 | SD slot CMD (contact 3) |
 | Motor IN2 | 13 | SD slot DAT0 (contact 7) |
 
-The HX711 pins are provisional (not wired yet); the three motor lines are wired and confirmed on the K6 station (2026-12-03, pulse count per line with the wiring check below). Only GPIO17 and GPIO18 are free on a header, so the motor signals come from the SD slot (GPIO19/20 on the UART1 header are the touch I2C bus). Pulls measured at boot (internal pulls off): **GPIO10, 11, 13 and 18 have external pull-ups, GPIO12 and 17 none.** The motor PWM is therefore on GPIO12: the DRI0042 pulls its PWM input low, so the motor cannot run while the board boots, resets or is flashed; IN1/IN2 sit high/high (driver idle) until the firmware sets them low (brake). Before wiring anything:
-- Check whether GPIO18 is also the GT911 INT line on your board revision. If it is, the HX711 DOUT needs another pin.
+On the K6 station both are wired and confirmed (2026-12-03): the HX711 on header P4 (SCK 17, DOUT 18, 3V3, GND) answers, and the three motor lines were checked by pulse count per line with the wiring check below. Only GPIO17 and GPIO18 are free on a header, so the motor signals come from the SD slot (GPIO19/20 on the UART1 header are the touch I2C bus). Pulls measured at boot (internal pulls off): **GPIO10, 11, 13 and 18 have external pull-ups, GPIO12 and 17 none.** The motor PWM is therefore on GPIO12: the DRI0042 pulls its PWM input low, so the motor cannot run while the board boots, resets or is flashed; IN1/IN2 sit high/high (driver idle) until the firmware sets them low (brake). Before wiring anything:
+- The vendor's IO table labels the SD lines IO11 `TF(MISO)` and IO13 `TF(MOSI)`. Measured on the board it is the other way round (GPIO11 = CMD/MOSI, GPIO13 = DAT0/MISO), which is also what the ESP32-S3 names in the same table say (SPID, SPIQ).
+- GPIO18 is not the GT911 INT line. The vendor's IO table lists IO18 as I2S LRCLK, IO17 as I2S DIN and IO0 as I2S BCLK (inputs of the on-board audio amp) and gives the touch controller no INT pin. The external pull-up on GPIO18 does not disturb the HX711's push-pull DOUT.
 - GPIO17/18 also reach the on-board audio amp inputs (harmless without a speaker); using GPIO10 rules out the SD card.
 - Power the HX711 from the P4 3V3 pin. The motor signals are 3.3 V logic; the DRI0042 accepts 3.3 V (high ≥ 2.0 V). Wire IN2 even though it stays low (forward only), so reverse stays possible later.
 - The DRI0042's MOSFET body diodes carry the motor's turn-off current, so no extra flyback diode is needed (inferred; DFRobot does not say).

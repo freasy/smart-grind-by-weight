@@ -102,7 +102,7 @@ python3 tools/grinder.py analyze
 - **UI**: load-cell features greyed with `style_as_unavailable()` (ui_helpers) plus "Needs a load cell" hints, which exist only in time-only mode. The grinding screen is forced to the arc layout: elapsed time, "/ target" or "+N pulses", ring = time progress. Auto actions are off. On the Guition landscape dashboard: profile list only, W|T greyed on Time, right column Last/Pulses at rest and Time (motor/target), Phase, Pulses while grinding
 - **Logs/stats**: `GrindSession::flags` bit `GRIND_SESSION_FLAG_NO_LOAD_CELL` (was `reserved[0]`, same layout), weights 0, no measurement time series; statistics count `time_only_grinds` (was snapshot `reserved0`) instead of weight buckets, kg and accuracy. BLE info/session dump and the export tool (`load_cell` column, NULL weights) show n/a
 - **Boot check**: load cell set to installed but the HX711 reports NOT_CONNECTED or NO_DATA → once per boot a popup offers time-only mode (SWITCH restarts, KEEP stays)
-- **Testing**: the Guition bench has no HX711 wired, so its real (non-mock) env is a no-load-cell rig
+- **Testing**: the Guition (K6 station) has its HX711 on header P4 (SCK 17, DOUT 18); with Load Cell set to not installed its real (non-mock) env is a no-load-cell rig
 
 **Color Scheme (RGB565):**
 - `COLOR_PRIMARY`: 0xFF0000 (Red) - Primary theme color

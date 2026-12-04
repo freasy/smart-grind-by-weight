@@ -1,15 +1,7 @@
 #pragma once
 #include <lvgl.h>
 #include "../../config/constants.h"
-
-// Values shown for one profile in the editor pages.
-struct ProfileEditorItem {
-    const char* name;
-    float weight;
-    float time_seconds;
-    bool selected;        // the profile currently active on the ready screen
-    bool on_home_screen;  // has a ready-screen tab (false past the board limit)
-};
+#include "profile_editor_item.h"
 
 // Menu → Settings → Profiles: three lv_menu sub-pages (profile list, one
 // profile, name keyboard). Pure view: the ProfileEditorController fills the
@@ -21,9 +13,6 @@ struct ProfileEditorItem {
 // name page (text field + keyboard) only while it is open.
 class ProfileEditorPages {
 public:
-    // Label of the space bar; the controller inserts ' ' for it.
-    static constexpr const char* kSpaceKeyLabel = "space";
-
     void create(lv_obj_t* menu);
     // Time-only mode (no load cell): rows show the time target only and the
     // Weight row is greyed. Set before the pages are populated.

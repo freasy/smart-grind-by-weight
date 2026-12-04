@@ -167,11 +167,15 @@ bool ProfileController::normalize_name(const char* name, char* out, size_t out_s
 }
 
 int ProfileController::add_profile() {
-    if (!can_add_profile()) {
+    return add_profile(list.current_index);
+}
+
+int ProfileController::add_profile(int source_index) {
+    if (!can_add_profile() || !is_index_valid(source_index)) {
         return -1;
     }
 
-    const Profile& source = list.entries[list.current_index];
+    const Profile& source = list.entries[source_index];
     Profile& created = list.entries[list.count];
     created.id = allocate_id();
     make_unique_default_name(created.name, sizeof(created.name));
@@ -235,10 +239,12 @@ const char* ProfileController::get_profile_name(int index) const {
     return is_index_valid(index) ? list.entries[index].name : "UNKNOWN";
 }
 
-void ProfileController::set_profile_weight(int index, float weight) {
+void ProfileController::set_profile_weight(int index, float weight, bool persist) {
     if (is_index_valid(index) && is_weight_valid(weight)) {
         list.entries[index].weight = weight;
-        save_profiles();
+        if (persist) {
+            save_profiles();
+        }
     }
 }
 
@@ -246,10 +252,12 @@ float ProfileController::get_profile_weight(int index) const {
     return is_index_valid(index) ? list.entries[index].weight : 0.0f;
 }
 
-void ProfileController::set_profile_time(int index, float seconds) {
+void ProfileController::set_profile_time(int index, float seconds, bool persist) {
     if (is_index_valid(index) && is_time_valid(seconds)) {
         list.entries[index].time_seconds = seconds;
-        save_profiles();
+        if (persist) {
+            save_profiles();
+        }
     }
 }
 

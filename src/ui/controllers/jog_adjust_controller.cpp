@@ -12,10 +12,13 @@ void JogAdjustController::register_events() {}
 
 void JogAdjustController::update() {}
 
-void JogAdjustController::start(int direction) {
+void JogAdjustController::start(int direction, JogStepFn on_steps, void* context) {
     if (!ui_manager_) {
         return;
     }
+
+    on_steps_ = on_steps;
+    on_steps_context_ = context;
 
     ui_manager_->jog_start_time = millis();
     ui_manager_->jog_stage = 1;
@@ -31,6 +34,8 @@ void JogAdjustController::start(int direction) {
 }
 
 void JogAdjustController::stop() {
+    on_steps_ = nullptr;
+    on_steps_context_ = nullptr;
     if (!ui_manager_ || !ui_manager_->jog_timer) {
         return;
     }
@@ -64,6 +69,14 @@ void JogAdjustController::handle_timer(lv_timer_t* timer) {
         multiplier = SYS_JOG_STAGE_3_MULTIPLIER;
     } else if (ui_manager_->jog_stage == 4) {
         multiplier = SYS_JOG_STAGE_4_MULTIPLIER;
+    }
+
+    if (on_steps_) {
+        // Locals: the callback may stop() or start() the jog, which replaces the members.
+        const JogStepFn on_steps = on_steps_;
+        void* const context = on_steps_context_;
+        on_steps(context, ui_manager_->jog_direction * multiplier);
+        return;
     }
 
     for (int i = 0; i < multiplier; ++i) {

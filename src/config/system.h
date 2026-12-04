@@ -75,6 +75,9 @@
 #define USER_JOG_STAGE_3_THRESHOLD_MS 4000                                     // Time to reach stage 3 acceleration
 #define USER_JOG_STAGE_4_THRESHOLD_MS 6000                                     // Time to reach stage 4 acceleration
 
+// Landscape profiles page: a weight/time change is saved this long after the last tap or jog
+#define USER_PROFILE_AUTOSAVE_DELAY_MS 1000
+
 // JOG acceleration multipliers (using multipliers to overcome LVGL timer limits)
 #define SYS_JOG_STAGE_1_MULTIPLIER 1                                           // Stage 1: single increment per timer tick
 #define SYS_JOG_STAGE_2_INTERVAL_MS 64                                         // Stage 2: LVGL minimum timer interval

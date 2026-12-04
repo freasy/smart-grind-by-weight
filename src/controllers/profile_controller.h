@@ -42,6 +42,8 @@ public:
     // Appends a copy of the selected profile's targets under a free default
     // name ("PROFILE n"). Returns the new index, or -1 when the list is full.
     int add_profile();
+    // Same, copying the targets of the profile at `source_index` instead.
+    int add_profile(int source_index);
     // Removes a profile; the last remaining profile cannot be deleted.
     bool delete_profile(int index);
     // Applies a user-entered name (trimmed, allowed characters only).
@@ -61,9 +63,10 @@ public:
     // Per-profile access by list index
     uint8_t get_profile_id(int index) const;
     const char* get_profile_name(int index) const;
-    void set_profile_weight(int index, float weight);
+    // `persist = false` only updates the value (the caller saves later).
+    void set_profile_weight(int index, float weight, bool persist = true);
     float get_profile_weight(int index) const;
-    void set_profile_time(int index, float seconds);
+    void set_profile_time(int index, float seconds, bool persist = true);
     float get_profile_time(int index) const;
 
     void update_current_weight(float weight);

@@ -1,6 +1,7 @@
 #include "profile_editor_pages.h"
 #include <stdio.h>
 #include "../ui_helpers.h"
+#include "name_keyboard_maps.h"
 
 namespace {
 
@@ -10,66 +11,6 @@ constexpr int32_t kListNameWidthPx = 180;  // row content minus chevron; longer 
 constexpr int32_t kNameFieldHeightPx = 56;
 constexpr int32_t kKeyboardHeightPx = 290;
 constexpr lv_opa_t kOffHomeScreenRowOpa = LV_OPA_50;  // rows past the board's profile limit
-
-// Characters a profile name may contain (enforced by the text field too).
-constexpr char kNameAcceptedChars[] =
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ";
-
-// Smartphone-style keyboard: number row, QWERTY rows (second row indented by
-// half a key), shift + backspace around the last letter row, space + OK.
-// Every row adds up to 20 width units.
-constexpr lv_buttonmatrix_ctrl_t key_ctrl(uint32_t bits) {
-    return static_cast<lv_buttonmatrix_ctrl_t>(bits);
-}
-
-constexpr lv_buttonmatrix_ctrl_t KEY_LETTER =
-    key_ctrl(LV_BUTTONMATRIX_CTRL_POPOVER | LV_BUTTONMATRIX_CTRL_NO_REPEAT | LV_BUTTONMATRIX_CTRL_WIDTH_2);
-constexpr lv_buttonmatrix_ctrl_t KEY_SPACER =
-    key_ctrl(LV_BUTTONMATRIX_CTRL_HIDDEN | LV_BUTTONMATRIX_CTRL_DISABLED | LV_BUTTONMATRIX_CTRL_WIDTH_1);
-// Letters (popover) and the function keys below act on release, like a phone;
-// backspace acts on press and repeats while held.
-constexpr lv_buttonmatrix_ctrl_t KEY_FUNCTION = key_ctrl(LV_BUTTONMATRIX_CTRL_NO_REPEAT | LV_BUTTONMATRIX_CTRL_CLICK_TRIG);
-constexpr lv_buttonmatrix_ctrl_t KEY_SHIFT_OFF = key_ctrl(KEY_FUNCTION | LV_BUTTONMATRIX_CTRL_WIDTH_3);
-constexpr lv_buttonmatrix_ctrl_t KEY_SHIFT_ON = key_ctrl(KEY_SHIFT_OFF | LV_BUTTONMATRIX_CTRL_CHECKED);
-constexpr lv_buttonmatrix_ctrl_t KEY_BACKSPACE = key_ctrl(LV_BUTTONMATRIX_CTRL_WIDTH_3);
-constexpr lv_buttonmatrix_ctrl_t KEY_SPACE = key_ctrl(KEY_FUNCTION | LV_BUTTONMATRIX_CTRL_WIDTH_14);
-constexpr lv_buttonmatrix_ctrl_t KEY_OK = key_ctrl(KEY_FUNCTION | LV_BUTTONMATRIX_CTRL_WIDTH_6);
-
-const char* const kKeyboardMapUpper[] = {
-    "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "\n",
-    "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "\n",
-    " ", "A", "S", "D", "F", "G", "H", "J", "K", "L", " ", "\n",
-    LV_SYMBOL_UP, "Z", "X", "C", "V", "B", "N", "M", LV_SYMBOL_BACKSPACE, "\n",
-    ProfileEditorPages::kSpaceKeyLabel, LV_SYMBOL_OK, ""};
-
-const char* const kKeyboardMapLower[] = {
-    "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "\n",
-    "q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "\n",
-    " ", "a", "s", "d", "f", "g", "h", "j", "k", "l", " ", "\n",
-    LV_SYMBOL_UP, "z", "x", "c", "v", "b", "n", "m", LV_SYMBOL_BACKSPACE, "\n",
-    ProfileEditorPages::kSpaceKeyLabel, LV_SYMBOL_OK, ""};
-
-#define KEYBOARD_CTRL_MAP(shift_ctrl)                                                            \
-    {                                                                                            \
-        KEY_LETTER, KEY_LETTER, KEY_LETTER, KEY_LETTER, KEY_LETTER,                              \
-        KEY_LETTER, KEY_LETTER, KEY_LETTER, KEY_LETTER, KEY_LETTER,                              \
-        KEY_LETTER, KEY_LETTER, KEY_LETTER, KEY_LETTER, KEY_LETTER,                              \
-        KEY_LETTER, KEY_LETTER, KEY_LETTER, KEY_LETTER, KEY_LETTER,                              \
-        KEY_SPACER, KEY_LETTER, KEY_LETTER, KEY_LETTER, KEY_LETTER, KEY_LETTER,                  \
-        KEY_LETTER, KEY_LETTER, KEY_LETTER, KEY_LETTER, KEY_SPACER,                              \
-        shift_ctrl, KEY_LETTER, KEY_LETTER, KEY_LETTER, KEY_LETTER, KEY_LETTER,                  \
-        KEY_LETTER, KEY_LETTER, KEY_BACKSPACE,                                                   \
-        KEY_SPACE, KEY_OK                                                                        \
-    }
-
-const lv_buttonmatrix_ctrl_t kKeyboardCtrlUpper[] = KEYBOARD_CTRL_MAP(KEY_SHIFT_ON);
-const lv_buttonmatrix_ctrl_t kKeyboardCtrlLower[] = KEYBOARD_CTRL_MAP(KEY_SHIFT_OFF);
-
-// One control entry per key: map entries minus 4 row breaks and the terminator.
-constexpr size_t kKeyboardKeyCount = sizeof(kKeyboardMapUpper) / sizeof(kKeyboardMapUpper[0]) - 5;
-static_assert(sizeof(kKeyboardMapLower) == sizeof(kKeyboardMapUpper), "Keyboard maps must match");
-static_assert(sizeof(kKeyboardCtrlUpper) / sizeof(kKeyboardCtrlUpper[0]) == kKeyboardKeyCount,
-              "Keyboard control map must have one entry per key");
 
 void setup_page(lv_obj_t* page) {
     lv_obj_set_layout(page, LV_LAYOUT_FLEX);
@@ -307,7 +248,7 @@ lv_obj_t* ProfileEditorPages::create_name_page() {
     name_textarea_ = lv_textarea_create(name_page_);
     lv_textarea_set_one_line(name_textarea_, true);
     lv_textarea_set_max_length(name_textarea_, USER_PROFILE_NAME_MAX_CHARS);
-    lv_textarea_set_accepted_chars_static(name_textarea_, kNameAcceptedChars);
+    lv_textarea_set_accepted_chars_static(name_textarea_, name_keyboard::kAcceptedChars);
     lv_textarea_set_placeholder_text(name_textarea_, "Name");
     lv_obj_set_size(name_textarea_, LV_PCT(100), kNameFieldHeightPx);
     lv_obj_set_style_text_font(name_textarea_, &lv_font_montserrat_28, 0);
@@ -353,8 +294,8 @@ void ProfileEditorPages::prepare_name_editor(const char* name) {
 }
 
 void ProfileEditorPages::set_keyboard_upper_case(bool upper_case) {
-    lv_buttonmatrix_set_map(keyboard_, upper_case ? kKeyboardMapUpper : kKeyboardMapLower);
-    lv_buttonmatrix_set_ctrl_map(keyboard_, upper_case ? kKeyboardCtrlUpper : kKeyboardCtrlLower);
+    lv_buttonmatrix_set_map(keyboard_, name_keyboard::map(upper_case, name_keyboard::LastRow::SPACE_AND_OK));
+    lv_buttonmatrix_set_ctrl_map(keyboard_, name_keyboard::ctrl_map(upper_case, name_keyboard::LastRow::SPACE_AND_OK));
 }
 
 void ProfileEditorPages::set_name_error(bool error) {

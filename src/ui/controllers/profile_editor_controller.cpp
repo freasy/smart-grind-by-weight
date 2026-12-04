@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "../../config/constants.h"
+#include "../screens/name_keyboard_maps.h"
 #include "../screens/profile_editor_pages.h"
 #include "../../system/heap_log.h"
 #include "../ui_manager.h"
@@ -257,7 +258,7 @@ void ProfileEditorController::handle_key() {
         pages()->set_keyboard_upper_case(upper_case_);
     } else if (strcmp(key, LV_SYMBOL_BACKSPACE) == 0) {
         lv_textarea_delete_char(textarea);
-    } else if (strcmp(key, ProfileEditorPages::kSpaceKeyLabel) == 0) {
+    } else if (strcmp(key, name_keyboard::kSpaceKeyLabel) == 0) {
         lv_textarea_add_char(textarea, ' ');
     } else {
         lv_textarea_add_text(textarea, key);

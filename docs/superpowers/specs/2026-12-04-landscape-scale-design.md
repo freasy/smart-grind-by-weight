@@ -57,7 +57,7 @@ Mockup: `.superpowers/brainstorm/4173598-1796394758/content/scale-calibrate-layo
 | Step 2 Known weight | "Place a known weight on the scale and set its value." − / + by `USER_FINE_WEIGHT_ADJUSTMENT_G` (0.1 g), hold for fast (jog), clamped like today; small "Reading <raw ADC>". [Calibrate] is enabled only when the ADC moved by ≥ `HW_LOADCELL_CAL_MIN_ADC_VALUE` from the baseline (always in mock builds), then `execute_calibration` stores the factor (as today). |
 | Step 3 Settle | "Hands off — let the scale settle." Status and std dev exactly as today (Checking… / Stable (Ns) / OK / Too noisy; 3 s minimum, 5 s stable, forced pass after 15 s); [Next] enabled under the same rules; sets the calibrated flag. |
 | Step 4 Done | "Calibration complete." with the measured weight; [Finish] returns the right side to rest. |
-| Cancel | In every step; same effect as today's Cancel (no further steps; a factor stored in step 2 stays stored, as today). |
+| Cancel | In steps 1–3; no further steps. A factor stored by step 2's Calibrate is replaced by the previous calibration again (factor and stored known weight; decided by the user after fullstack's review, "Restore old calibration"); the run counts as finished at step 3's Next (flag set, "Calibration complete."), so leaving in step 4 keeps the new calibration. |
 | Leaving | Any exit while a calibration runs counts as Cancel. |
 | Screensaver | Allowed at rest; not while a calibration runs (as today's CALIBRATION state). |
 | Noise diagnostic | While a calibration runs, the sustained-noise diagnostic is reset continuously, as today. |

@@ -1,15 +1,23 @@
 #pragma once
 #include <lvgl.h>
+#include <cstdint>
+#include "calibration_flow.h"
 
 class UIManager;
+class CalibrationScreen;
 
-// Handles the calibration workflow (tare, weight setting, completion)
-
+// Portrait calibration screen (UIState::CALIBRATION): draws the
+// CalibrationFlow that UIManager owns and passes the buttons on to it. OK is
+// the step's action, Cancel ends the run; both Finish and Cancel return to
+// the settings (UIManager::settings_home_state()).
 class CalibrationUIController {
 public:
     explicit CalibrationUIController(UIManager* manager);
 
     void register_events();
+    // Draws the whole screen (on entering CALIBRATION, after the flow started).
+    void redraw();
+    // Draws what changed in the flow since the last draw.
     void update();
 
     void handle_ok();
@@ -19,15 +27,11 @@ public:
 
 private:
     UIManager* ui_manager_;
-    unsigned long noise_step_enter_ms_ = 0;
-    unsigned long noise_ok_since_ms_ = 0;
-    bool noise_check_active_ = false;
-    bool noise_check_passed_ = false;
-    bool noise_check_forced_pass_ = false;
-    int32_t baseline_adc_value_ = 0;
+    uint32_t drawn_revision_ = 0;
+    CalibrationStep drawn_step_ = CalibrationStep::EMPTY;
 
-    void start_noise_check();
-    void reset_noise_check_state();
-    void update_noise_check();
-    void complete_calibration();
+    void draw(bool whole_screen);
+    void draw_noise_status(CalibrationScreen& screen, const CalibrationFlow& flow);
+    void handle_weight_button(lv_event_code_t code, int direction);
+    void return_to_settings();
 };

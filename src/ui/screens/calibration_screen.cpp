@@ -1,6 +1,7 @@
 #include "calibration_screen.h"
 #include <Arduino.h>
 #include <cmath>
+#include <cstring>
 #include <limits>
 #include "../../config/constants.h"
 #include "../ui_helpers.h"
@@ -11,6 +12,14 @@ void set_button_label_text(lv_obj_t* button, const char* text) {
     if (!button) return;
     lv_obj_t* label = lv_obj_get_child(button, 0);
     if (label) {
+        lv_label_set_text(label, text);
+    }
+}
+
+// The live values are written every UI cycle: an unchanged text is not
+// copied again (that would redraw the label).
+void set_label_text_if_changed(lv_obj_t* label, const char* text) {
+    if (std::strcmp(lv_label_get_text(label), text) != 0) {
         lv_label_set_text(label, text);
     }
 }
@@ -76,8 +85,6 @@ void CalibrationScreen::create() {
     lv_obj_set_size(weight_input, UI_PX(1), UI_PX(1));
     lv_obj_add_flag(weight_input, LV_OBJ_FLAG_HIDDEN);
 
-    current_step = CAL_STEP_EMPTY;
-    calibration_weight = 20.0f; // Default calibration weight
     visible = false;
     lv_obj_add_flag(screen, LV_OBJ_FLAG_HIDDEN);
 }
@@ -93,10 +100,8 @@ void CalibrationScreen::hide() {
 }
 
 void CalibrationScreen::set_step(CalibrationStep step) {
-    current_step = step;
-    
     switch (step) {
-        case CAL_STEP_EMPTY:
+        case CalibrationStep::EMPTY:
             lv_label_set_text(title_label, "CALIBRATION");
             lv_label_set_text(instruction_label, "Remove all weight\nPress OK when empty");
             lv_obj_set_style_pad_hor(top_button_row, 0, 0);
@@ -110,7 +115,7 @@ void CalibrationScreen::set_step(CalibrationStep step) {
             set_ok_button_enabled(true);
             break;
             
-        case CAL_STEP_WEIGHT:
+        case CalibrationStep::WEIGHT:
             lv_label_set_text(title_label, "CALIBRATION");
             lv_label_set_text(instruction_label,
                               "Place known weight\nAdjust weight value\n with +/- buttons");
@@ -122,10 +127,9 @@ void CalibrationScreen::set_step(CalibrationStep step) {
             set_ok_button_text(LV_SYMBOL_OK);
             set_cancel_button_text(LV_SYMBOL_CLOSE);
             set_ok_button_enabled(false);  // Hidden until weight is detected
-            update_calibration_weight(calibration_weight);
             break;
 
-        case CAL_STEP_NOISE_CHECK:
+        case CalibrationStep::NOISE_CHECK:
             lv_label_set_text(title_label, "NOISE CHECK");
             lv_label_set_text(instruction_label,
                               "Let vibrations settle.\nDon't touch the\ngrinder or scale.\nThis takes ~5-10s.");
@@ -141,7 +145,7 @@ void CalibrationScreen::set_step(CalibrationStep step) {
             update_noise_metric(std::numeric_limits<float>::quiet_NaN());
             break;
             
-        case CAL_STEP_COMPLETE:
+        case CalibrationStep::COMPLETE:
             lv_label_set_text(title_label, "CALIBRATION");
             lv_label_set_text(instruction_label, "Calibration complete!");
             lv_obj_set_style_pad_hor(top_button_row, UI_PX(10), 0);
@@ -156,36 +160,30 @@ void CalibrationScreen::set_step(CalibrationStep step) {
     }
 }
 
-void CalibrationScreen::update_current_weight(float weight) {
-    // Only update current weight display when not in weight input step
-    if (current_step != CAL_STEP_WEIGHT && current_step != CAL_STEP_NOISE_CHECK) {
-        char weight_text[16];
-        if (current_step == CAL_STEP_COMPLETE) {
-            // Step 3: Show calibrated weight in grams
-            snprintf(weight_text, sizeof(weight_text), SYS_WEIGHT_DISPLAY_FORMAT, weight);
-        } else {
-            // Step 1: Show raw sensor values
-            long raw_display = (long)weight;
-            snprintf(weight_text, sizeof(weight_text), SYS_RAW_VALUE_FORMAT, raw_display);
-        }
-        lv_label_set_text(weight_label, weight_text);
-    }
+void CalibrationScreen::show_raw_reading(int32_t raw) {
+    char weight_text[16];
+    snprintf(weight_text, sizeof(weight_text), SYS_RAW_VALUE_FORMAT, static_cast<long>(raw));
+    set_label_text_if_changed(weight_label, weight_text);
 }
 
-void CalibrationScreen::update_calibration_weight(float weight) {
-    calibration_weight = weight;
-    
+void CalibrationScreen::show_known_weight(float weight_g) {
+    char weight_display[16];
+    snprintf(weight_display, sizeof(weight_display), SYS_WEIGHT_DISPLAY_FORMAT, weight_g);
+    if (std::strcmp(lv_label_get_text(weight_label), weight_display) == 0) {
+        return;  // unchanged
+    }
+    lv_label_set_text(weight_label, weight_display);
+
     // Update the weight_input for compatibility
     char weight_text[16];
-    snprintf(weight_text, sizeof(weight_text), "%.1f", weight);
+    snprintf(weight_text, sizeof(weight_text), "%.1f", weight_g);
     lv_textarea_set_text(weight_input, weight_text);
-    
-    // Also update the main weight label if we're in the weight step
-    if (current_step == CAL_STEP_WEIGHT) {
-        char weight_display[16];
-        snprintf(weight_display, sizeof(weight_display), SYS_WEIGHT_DISPLAY_FORMAT, weight);
-        lv_label_set_text(weight_label, weight_display);
-    }
+}
+
+void CalibrationScreen::show_weight(float weight_g) {
+    char weight_text[16];
+    snprintf(weight_text, sizeof(weight_text), SYS_WEIGHT_DISPLAY_FORMAT, weight_g);
+    set_label_text_if_changed(weight_label, weight_text);
 }
 
 void CalibrationScreen::update_noise_status(const char* text, lv_color_t color) {
@@ -193,8 +191,10 @@ void CalibrationScreen::update_noise_status(const char* text, lv_color_t color) 
         return;
     }
 
-    lv_label_set_text(noise_status_label, text);
-    lv_obj_set_style_text_color(noise_status_label, color, 0);
+    set_label_text_if_changed(noise_status_label, text);
+    if (!lv_color_eq(lv_obj_get_style_text_color(noise_status_label, LV_PART_MAIN), color)) {
+        lv_obj_set_style_text_color(noise_status_label, color, 0);
+    }
 }
 
 void CalibrationScreen::update_noise_metric(float std_dev_g) {
@@ -203,11 +203,11 @@ void CalibrationScreen::update_noise_metric(float std_dev_g) {
     }
 
     if (std::isnan(std_dev_g) || std_dev_g < 0.0f) {
-        lv_label_set_text(noise_metric_label, "Std Dev: --");
+        set_label_text_if_changed(noise_metric_label, "Std Dev: --");
     } else {
         char buffer[32];
         snprintf(buffer, sizeof(buffer), "Std Dev: %.4fg", std_dev_g);
-        lv_label_set_text(noise_metric_label, buffer);
+        set_label_text_if_changed(noise_metric_label, buffer);
     }
 }
 

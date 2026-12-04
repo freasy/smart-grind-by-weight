@@ -79,17 +79,21 @@ void JogAdjustController::handle_timer(lv_timer_t* timer) {
         return;
     }
 
+    if (ui_manager_->state_machine->is_state(UIState::CALIBRATION)) {
+        // The calibration's known weight (steps of USER_FINE_WEIGHT_ADJUSTMENT_G)
+        ui_manager_->calibration_flow_->adjust_weight(ui_manager_->jog_direction * multiplier);
+        if (ui_manager_->calibration_controller_) {
+            ui_manager_->calibration_controller_->update();
+        }
+        return;
+    }
+
     for (int i = 0; i < multiplier; ++i) {
         if (ui_manager_->state_machine->is_state(UIState::EDIT)) {
             const auto& traits = get_grind_mode_traits(ui_manager_->edit_mode);
             ui_manager_->edit_target = clamp_profile_target(*ui_manager_->profile_controller,
                                                             ui_manager_->edit_mode,
                                                             ui_manager_->edit_target + ui_manager_->jog_direction * traits.fine_increment);
-        } else if (ui_manager_->state_machine->is_state(UIState::CALIBRATION)) {
-            float cal_weight = ui_manager_->calibration_screen.get_calibration_weight();
-            cal_weight = ui_manager_->profile_controller->clamp_weight(
-                cal_weight + ui_manager_->jog_direction * USER_FINE_WEIGHT_ADJUSTMENT_G);
-            ui_manager_->calibration_screen.update_calibration_weight(cal_weight);
         }
     }
 

@@ -160,6 +160,11 @@ void UIManager::update() {
         return;
     }
     
+    // Live values, noise check and noise-diagnostic reset while a calibration runs
+    if (calibration_flow_) {
+        calibration_flow_->update();
+    }
+
     // Update based on current state
     UIState current = state_machine->get_current_state();
     
@@ -219,7 +224,15 @@ void UIManager::update() {
 }
 
 void UIManager::switch_to_state(UIState new_state) {
+    const UIState previous_state = state_machine->get_current_state();
     state_machine->transition_to(new_state);
+
+    // Leaving the calibration screen any other way than its buttons (OTA,
+    // data export, a dialog) ends its run like Cancel; a tare or calibration
+    // still in progress then no longer moves it on.
+    if (previous_state == UIState::CALIBRATION && new_state != UIState::CALIBRATION && calibration_flow_) {
+        calibration_flow_->cancel();
+    }
 
     // Hide all screens before showing the requested one
     ready_screen.hide();
@@ -283,8 +296,11 @@ void UIManager::switch_to_state(UIState new_state) {
         case UIState::CALIBRATION: {
             float saved_cal_weight = hardware_manager->get_weight_sensor()->get_saved_calibration_weight();
             calibration_screen.show();
-            calibration_screen.set_step(CAL_STEP_EMPTY);
-            calibration_screen.update_calibration_weight(saved_cal_weight);
+            // A new run, starting from the known weight used last time
+            calibration_flow_->start(saved_cal_weight);
+            if (calibration_controller_) {
+                calibration_controller_->redraw();
+            }
             break;
         }
 
@@ -372,6 +388,12 @@ void UIManager::update_landscape_pages(UIState new_state) {
 }
 #endif
 
+void UIManager::on_calibration_flow_changed() {
+    if (state_machine->is_state(UIState::CALIBRATION) && calibration_controller_) {
+        calibration_controller_->update();
+    }
+}
+
 bool UIManager::profiles_keyboard_open() const {
 #if HW_DISPLAY_NATIVE_LAYOUT
     if (profiles_controller_ && profiles_controller_->keyboard_open()) {
@@ -416,6 +438,7 @@ void UIManager::init_controllers() {
     menu_controller_ = std::make_unique<MenuUIController>(this);
     profile_editor_controller_ = std::make_unique<ProfileEditorController>(this);
     status_indicator_controller_ = std::make_unique<StatusIndicatorController>(this);
+    calibration_flow_ = std::make_unique<CalibrationFlow>(this);
     calibration_controller_ = std::make_unique<CalibrationUIController>(this);
     autotune_controller_ = std::make_unique<AutoTuneUIController>(this);
     confirm_controller_ = std::make_unique<ConfirmUIController>(this);

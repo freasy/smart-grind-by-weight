@@ -17,6 +17,7 @@
 #include "screens/autotune_screen.h"
 #include "event_bridge_lvgl.h"
 #include "controllers/calibration_controller.h"
+#include "controllers/calibration_flow.h"
 #include "controllers/autotune_controller.h"
 #include "controllers/confirm_controller.h"
 #include "controllers/edit_controller.h"
@@ -63,6 +64,7 @@ class UIManager {
     friend class EditUIController;
     friend class MenuUIController;
     friend class CalibrationUIController;
+    friend class CalibrationFlow;
     friend class GrindingUIController;
     friend class ConfirmUIController;
     friend class StatusIndicatorController;
@@ -106,6 +108,7 @@ private:
     std::unique_ptr<SettingsActions> settings_actions_;
     std::unique_ptr<ProfileEditorController> profile_editor_controller_;
     std::unique_ptr<StatusIndicatorController> status_indicator_controller_;
+    std::unique_ptr<CalibrationFlow> calibration_flow_;
     std::unique_ptr<CalibrationUIController> calibration_controller_;
     std::unique_ptr<AutoTuneUIController> autotune_controller_;
     std::unique_ptr<ConfirmUIController> confirm_controller_;
@@ -157,6 +160,11 @@ public:
     // Opens the EDIT screen for one profile's weight or time target.
     void begin_profile_edit(int profile_index, GrindMode mode, UIState return_state);
 
+    // The load-cell calibration shown by the calibration screen. Leaving
+    // UIState::CALIBRATION by any path cancels a running calibration.
+    CalibrationFlow& calibration_flow() { return *calibration_flow_; }
+    const CalibrationFlow& calibration_flow() const { return *calibration_flow_; }
+
     // The screen background turns dark green while the Motor Test runs, as during a grind.
     void set_motor_test_running(bool running);
     // Debug option (DEBUG_ENABLE_GRINDER_BACKGROUND_INDICATOR): motor on/off from the grinder.
@@ -174,6 +182,9 @@ private:
     // Once per boot: tell the user when the grinder restarted during the last grind
     // (e.g. the power supply cut out at motor start).
     void check_interrupted_grind();
+    // A tare or calibration of the flow completed (overlay timer): the screen
+    // showing the flow redraws now, in the frame the overlay closes.
+    void on_calibration_flow_changed();
     bool interrupted_grind_check_done_ = false;
     bool load_cell_check_done_ = false;
     

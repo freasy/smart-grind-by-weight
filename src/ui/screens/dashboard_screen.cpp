@@ -2,8 +2,10 @@
 
 #if HW_DISPLAY_NATIVE_LAYOUT
 #include <cstdint>
-#include <cstring>
 #include "../ui_metrics.h"
+#include "landscape_page.h"
+
+using landscape_page::set_label_text_if_changed;  // the live rows are refreshed several times a second
 
 namespace {
 constexpr int32_t kSideColumnWidthPx = 250;  // left and right column; the middle takes the rest
@@ -41,16 +43,6 @@ void set_enabled(lv_obj_t* obj, bool enabled) {
         lv_obj_add_state(obj, LV_STATE_DISABLED);
     }
     lv_obj_set_style_opa(obj, enabled ? LV_OPA_COVER : LV_OPA_40, 0);
-}
-
-// lv_label_set_text() redraws the label even for the same text, and the live
-// rows are refreshed several times a second.
-void set_label_text_if_changed(lv_obj_t* label, const char* text) {
-    const char* shown = lv_label_get_text(label);
-    if (shown && std::strcmp(shown, text) == 0) {
-        return;
-    }
-    lv_label_set_text(label, text);
 }
 }  // namespace
 

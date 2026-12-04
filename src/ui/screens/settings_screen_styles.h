@@ -5,25 +5,16 @@
 #if HW_DISPLAY_NATIVE_LAYOUT
 
 // The look of the landscape settings page (SettingsScreen) as shared, constant
-// LVGL styles. The page's objects use these instead of local style properties:
-// LVGL allocates a local style and its property list for every object, and on
-// the Guition such small blocks stay in internal RAM (HW_MALLOC_INTERNAL_BELOW_BYTES),
-// which Bluetooth needs. Constant styles live in flash and cost no heap.
-//
-// Text font and colour are inherited: the page sets Montserrat 16, every
-// container sets white text, so only labels with their own look get a style.
+// LVGL styles (why constant: landscape_page.h). The generic ones (plain
+// container, root, top bar, spacer, page button, title, hint) are in
+// landscape_page.h; these are the page's own.
 namespace settings_style {
 
 // Sizes the page needs besides its styles (real pixels on the 800x480 panel).
-constexpr int32_t kTouchSizePx = 44;  // smallest touch target
 constexpr int32_t kSwitchHeightPx = 30;
 constexpr int32_t kSliderTrackHeightPx = 8;
 
-// Containers: each gets kPlain (resets the theme's card look, white text) and its own style.
-extern const lv_style_t kPlain;
-extern const lv_style_t kRoot;
-extern const lv_style_t kTopBar;
-extern const lv_style_t kSpacer;
+// Containers: each gets landscape_page::kPlain and its own style.
 extern const lv_style_t kColumns;
 extern const lv_style_t kColumn;
 extern const lv_style_t kGrindColumn;
@@ -40,8 +31,7 @@ extern const lv_style_t kSegmentedOneRow;
 extern const lv_style_t kSegmentedTwoRows;
 extern const lv_style_t kBottomBar;
 
-// Buttons: each gets kPageButton (flat, dark, centred label) and its role.
-extern const lv_style_t kPageButton;
+// Buttons: each gets landscape_page::kPageButton and its role.
 extern const lv_style_t kOptionSelected;  // LV_STATE_CHECKED of a segmented control's option
 constexpr int kOptionCellCount = 4;       // two options per row, two rows at most
 extern const lv_style_t* const kOptionCells[kOptionCellCount];
@@ -60,8 +50,6 @@ extern const lv_style_t kSliderIndicator;
 extern const lv_style_t kSliderKnob;
 
 // Labels with their own look.
-extern const lv_style_t kTitle;
-extern const lv_style_t kHint;
 extern const lv_style_t kHeader;
 extern const lv_style_t kValue;
 extern const lv_style_t kBleStatus;

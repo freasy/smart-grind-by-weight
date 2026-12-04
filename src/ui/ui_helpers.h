@@ -25,10 +25,10 @@ void style_profile_name_label(lv_obj_t* label);
 // reacts to touch.
 void style_as_unavailable(lv_obj_t* object);
 #if HW_DISPLAY_NATIVE_LAYOUT
-// The same look, with the half opacity from one shared constant style instead
-// of a local style property: no per-object style allocation, for pages that
-// are built every time they open (on the Guition such small blocks take
-// internal RAM). Only the landscape settings page uses it.
+// The same look, with the half opacity from one shared constant style
+// (landscape_page::kUnavailable) instead of a local style property: no
+// per-object style allocation, for the landscape pages that are built every
+// time they open (on the Guition such small blocks take internal RAM).
 void style_as_unavailable_shared(lv_obj_t* object);
 #endif
 

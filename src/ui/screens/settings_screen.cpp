@@ -4,18 +4,23 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
-#include <cstring>
 #include <iterator>
 #include "../../hardware/display_orientation.h"
 #include "../ui_helpers.h"
 #include "../ui_metrics.h"
+#include "landscape_page.h"
 #include "settings_screen_styles.h"
 
+namespace page = landscape_page;
 namespace style = settings_style;
+using landscape_page::create_container;
+using landscape_page::create_label;
+using landscape_page::create_page_button;
+using landscape_page::set_label_text_if_changed;
 
 namespace {
 constexpr int32_t kSwitchExtClickPx = 8;  // 30 + 2 x 8 = 46 px touch height, inside the 48 px row
-constexpr int32_t kSliderExtClickPx = (style::kTouchSizePx - style::kSliderTrackHeightPx) / 2;  // the holder's height
+constexpr int32_t kSliderExtClickPx = (page::kTouchSizePx - style::kSliderTrackHeightPx) / 2;  // the holder's height
 constexpr int kBrightnessMaxPercent = 100;
 
 // Part | state as a plain selector (or-ing the two enum types is deprecated in C++20).
@@ -54,40 +59,6 @@ const BarButton kBarButtons[] = {
     {"Stats", &SettingsScreenHandlers::on_stats_clicked, false, false},
 };
 
-// Every container below the root: the shared plain look plus its own style.
-// Input passes up to the root's event callback (event bubbling).
-lv_obj_t* create_container(lv_obj_t* parent, const lv_style_t& look) {
-    lv_obj_t* obj = lv_obj_create(parent);
-    lv_obj_add_style(obj, &style::kPlain, 0);
-    lv_obj_add_style(obj, &look, 0);
-    lv_obj_set_scrollable(obj, false);
-    lv_obj_set_event_bubble(obj, true);
-    return obj;
-}
-
-// `text` must outlive the label (string literals): it is not copied. Font and
-// colour are inherited unless `look` sets them.
-lv_obj_t* create_label(lv_obj_t* parent, const char* text, const lv_style_t* look = nullptr) {
-    lv_obj_t* label = lv_label_create(parent);
-    lv_label_set_text_static(label, text);
-    if (look) {
-        lv_obj_add_style(label, look, 0);
-    }
-    return label;
-}
-
-// lv_label_set_text() redraws the label even for the same text.
-void set_label_text_if_changed(lv_obj_t* label, const char* text) {
-    if (!label) {
-        return;
-    }
-    const char* shown = lv_label_get_text(label);
-    if (shown && std::strcmp(shown, text) == 0) {
-        return;
-    }
-    lv_label_set_text(label, text);
-}
-
 void set_percent_label(lv_obj_t* label, int percent) {
     char text[8];
     std::snprintf(text, sizeof(text), "%d %%", percent);
@@ -108,16 +79,6 @@ void set_switch(lv_obj_t* toggle, bool on) {
     } else {
         lv_obj_remove_state(toggle, LV_STATE_CHECKED);
     }
-}
-
-// `text` is a string literal (not copied).
-lv_obj_t* create_page_button(lv_obj_t* parent, const char* text, const lv_style_t& role) {
-    lv_obj_t* button = lv_button_create(parent);
-    lv_obj_add_style(button, &style::kPageButton, 0);
-    lv_obj_add_style(button, &role, 0);
-    lv_obj_set_event_bubble(button, true);
-    create_label(button, text);
-    return button;
 }
 
 // Column section title, e.g. "GRIND".
@@ -230,24 +191,12 @@ void SettingsScreen::create(const SettingsScreenHandlers& handlers, bool time_on
     handlers_ = handlers;
     time_only_ = time_only;
 
-    // The root stops the input's way up (no event bubbling to the screen).
-    lv_obj_t* root = lv_obj_create(lv_screen_active());
-    lv_obj_add_style(root, &style::kPlain, 0);
-    lv_obj_add_style(root, &style::kRoot, 0);
-    lv_obj_set_scrollable(root, false);
-    // Behind the screens created at boot (all hidden while the page shows), so
-    // the status icons, the blocking overlay and the dialogs stay on top.
-    lv_obj_move_to_index(root, 0);
+    lv_obj_t* root = page::create_root(on_page_event, this, handlers_.user_data);
     widgets_.root = root;
 
     create_top_bar(root);
     create_columns(root);
     create_bottom_bar(root);
-
-    // One LVGL event registration for the whole page: each one costs a few
-    // small blocks of internal RAM, so the controls do not get their own.
-    lv_obj_set_user_data(root, this);
-    lv_obj_add_event_cb(root, on_page_event, LV_EVENT_ALL, handlers_.user_data);
 }
 
 void SettingsScreen::destroy() {
@@ -258,13 +207,13 @@ void SettingsScreen::destroy() {
 }
 
 void SettingsScreen::create_top_bar(lv_obj_t* parent) {
-    lv_obj_t* bar = create_container(parent, style::kTopBar);
-    create_label(bar, "Settings", &style::kTitle);
+    lv_obj_t* bar = create_container(parent, page::kTopBar);
+    create_label(bar, "Settings", &page::kTitle);
     if (time_only_) {
         // One hint for every greyed control (the columns have no room for more).
-        create_label(bar, "Needs a load cell", &style::kHint);
+        create_label(bar, "Needs a load cell", &page::kHint);
     }
-    create_container(bar, style::kSpacer);  // pushes Done to the right
+    create_container(bar, page::kSpacer);  // pushes Done to the right
     widgets_.done_button = create_page_button(bar, "Done", style::kDoneButton);
 }
 

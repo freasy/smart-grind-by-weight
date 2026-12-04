@@ -2,6 +2,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include "ui_metrics.h"
+#if HW_DISPLAY_NATIVE_LAYOUT
+#include "screens/landscape_page.h"
+#endif
 
 void style_as_button(lv_obj_t* object, int32_t width, int32_t height, const lv_font_t* font) {
     lv_obj_set_style_radius(object, UI_PX(THEME_CORNER_RADIUS_PX), 0);
@@ -77,11 +80,6 @@ void disable_recursively(lv_obj_t* object) {
         disable_recursively(lv_obj_get_child(object, i));
     }
 }
-
-#if HW_DISPLAY_NATIVE_LAYOUT
-constexpr lv_style_const_prop_t kUnavailableProps[] = {LV_STYLE_CONST_OPA(LV_OPA_50), LV_STYLE_CONST_PROPS_END};
-LV_STYLE_CONST_INIT(kUnavailableStyle, kUnavailableProps);
-#endif
 }  // namespace
 
 void style_as_unavailable(lv_obj_t* object) {
@@ -97,7 +95,7 @@ void style_as_unavailable_shared(lv_obj_t* object) {
     if (!object) {
         return;
     }
-    lv_obj_add_style(object, &kUnavailableStyle, 0);
+    lv_obj_add_style(object, &landscape_page::kUnavailable, 0);
     disable_recursively(object);
 }
 #endif

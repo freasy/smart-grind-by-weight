@@ -53,8 +53,9 @@ struct SettingsScreenHandlers {
 // and a bar with the menu's tools and info pages at the bottom.
 // The page exists only while it is shown (create / destroy). It only builds
 // and shows widgets; SettingsUIController fills it and reacts to input.
-// Its look comes from shared constant styles (settings_screen_styles.h), and
-// fixed texts are not copied: the page costs as little internal RAM as possible.
+// It is built from the landscape page blocks (landscape_page.h: constant
+// styles, fixed texts not copied, one event registration): the page costs as
+// little internal RAM as possible.
 class SettingsScreen {
 public:
     // Builds the page on the active screen, behind the boot-time screens (all

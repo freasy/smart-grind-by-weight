@@ -5,6 +5,7 @@
 #include "landscape_page.h"
 
 namespace profiles_style {
+using landscape_page::kStepperHeightPx;
 using landscape_page::kTouchSizePx;
 using landscape_page::rgb;
 
@@ -15,8 +16,6 @@ constexpr int32_t kPageHeightPx = HW_PANEL_HEIGHT_PX;
 constexpr int32_t kBodyHeightPx = kPageHeightPx - landscape_page::kTopBarHeightPx;
 
 // Top bar
-constexpr int32_t kBackButtonPadHorPx = 8;
-constexpr int32_t kBackButtonGapPx = 10;        // to the title
 constexpr int32_t kPrimaryButtonWidthPx = 104;  // as the settings page's Done
 constexpr int32_t kLimitNoteGapPx = 12;         // to "+ Add"
 
@@ -38,31 +37,21 @@ constexpr uint8_t kEditingEdgeStop = (kEditingEdgePx * 256 + kRowWidthPx - 1) / 
 static_assert((kEditingEdgeStop * kRowWidthPx) / 256 == kEditingEdgePx, "the red edge is kEditingEdgePx wide");
 static_assert(LV_GRADIENT_MAX_STOPS >= 2, "the editing row's edge needs a two-stop gradient");
 
-// Editor (the rest of the width: 800 - 290 - 2 x 16 = 478 px; a block's value gets 478 - 2 x 12 - 2 x 76 = 302 px)
+// Editor (the rest of the width: 800 - 290 - 2 x 16 = 478 px; a block's value gets 478 - 2 x 12 - 2 x 76 = 302 px).
+// Its Weight and Time blocks are landscape_page steppers.
 constexpr int32_t kEditorPadHorPx = 16;
 constexpr int32_t kEditorPadVerPx = 12;
 constexpr int32_t kEditorGapPx = 12;
 constexpr int32_t kNameRowHeightPx = 52;
 constexpr int32_t kRenameButtonWidthPx = 150;
 constexpr int32_t kEditorButtonHeightPx = 48;  // Rename and Delete
-constexpr int32_t kStepperHeightPx = 112;
-constexpr int32_t kStepperPadHorPx = 12;
-constexpr int32_t kStepperRadiusPx = 14;
-constexpr int32_t kStepperBorderPx = 1;
-constexpr int32_t kStepButtonSizePx = 76;
-constexpr int32_t kValueGapPx = 2;
-constexpr int32_t kCaptionLineHeightPx = 18;  // Montserrat 16
-constexpr int32_t kValueLineHeightPx = 61;    // Montserrat 56
 constexpr int32_t kDeleteButtonWidthPx = 140;
 constexpr int32_t kDeleteBorderPx = 2;
-constexpr int32_t kCaptionLetterSpacePx = 1;
 constexpr int32_t kHintHeightPx = 18;  // "Weight needs a load cell." (Montserrat 16), time-only mode
 // Name row, two blocks, the hint and the footer (the tallest case: time-only mode).
 constexpr int32_t kEditorHeightPx = 2 * kEditorPadVerPx + kNameRowHeightPx + 2 * kStepperHeightPx + kHintHeightPx +
                                     kEditorButtonHeightPx + 4 * kEditorGapPx;
 static_assert(kEditorHeightPx <= kBodyHeightPx, "the editor fits below the top bar");
-static_assert(kStepButtonSizePx <= kStepperHeightPx, "the - and + buttons fit their block");
-static_assert(kCaptionLineHeightPx + kValueGapPx + kValueLineHeightPx <= kStepperHeightPx, "the value fits its block");
 
 // Name keyboard
 constexpr int32_t kKeyboardPadVerPx = 10;
@@ -88,8 +77,6 @@ static_assert(landscape_page::kTopBarHeightPx + 2 * kKeyboardPadVerPx + kNameFie
 constexpr uint32_t kRowSeparatorColor = 0x1C1C1C;
 constexpr uint32_t kRowPressedColor = 0x262626;
 constexpr uint32_t kRowEditingColor = 0x1E1E1E;
-constexpr uint32_t kStepperColor = 0x111111;
-constexpr uint32_t kStepperBorderColor = 0x2C2C2C;
 constexpr uint32_t kNoteColor = 0x888888;
 constexpr uint32_t kKeyColor = 0x333333;
 
@@ -128,26 +115,10 @@ LANDSCAPE_STYLE(kEditor, LV_STYLE_CONST_FLEX_GROW(1), LV_STYLE_CONST_HEIGHT(LV_P
 LANDSCAPE_STYLE(kNameRow, LV_STYLE_CONST_WIDTH(LV_PCT(100)), LV_STYLE_CONST_HEIGHT(UI_PX(kNameRowHeightPx)),
                 LANDSCAPE_FLEX_ROW(LV_FLEX_ALIGN_START), LV_STYLE_CONST_PAD_COLUMN(UI_PX(kEditorGapPx)));
 
-LANDSCAPE_STYLE(kStepper, LV_STYLE_CONST_WIDTH(LV_PCT(100)), LV_STYLE_CONST_HEIGHT(UI_PX(kStepperHeightPx)),
-                LANDSCAPE_FLEX_ROW(LV_FLEX_ALIGN_SPACE_BETWEEN),
-                LANDSCAPE_PAD(0, 0, kStepperPadHorPx, kStepperPadHorPx), LANDSCAPE_FILL(kStepperColor),
-                LV_STYLE_CONST_RADIUS(UI_PX(kStepperRadiusPx)),
-                LANDSCAPE_BORDER(LV_BORDER_SIDE_FULL, kStepperBorderPx, kStepperBorderColor));
-
-LANDSCAPE_STYLE(kStepperValue, LV_STYLE_CONST_FLEX_GROW(1), LV_STYLE_CONST_HEIGHT(LV_SIZE_CONTENT),
-                LANDSCAPE_FLEX_COLUMN(LV_FLEX_ALIGN_CENTER), LV_STYLE_CONST_PAD_ROW(UI_PX(kValueGapPx)));
-
 LANDSCAPE_STYLE(kFooter, LV_STYLE_CONST_WIDTH(LV_PCT(100)), LV_STYLE_CONST_HEIGHT(LV_SIZE_CONTENT),
                 LANDSCAPE_FLEX_ROW(LV_FLEX_ALIGN_SPACE_BETWEEN));
 
 // ---- Buttons ----------------------------------------------------------------
-
-LANDSCAPE_STYLE(kBackButton, LV_STYLE_CONST_WIDTH(LV_SIZE_CONTENT), LV_STYLE_CONST_HEIGHT(UI_PX(kTouchSizePx)),
-                LV_STYLE_CONST_BG_OPA(LV_OPA_TRANSP), LV_STYLE_CONST_BORDER_WIDTH(0),
-                LV_STYLE_CONST_PAD_LEFT(UI_PX(kBackButtonPadHorPx)),
-                LV_STYLE_CONST_PAD_RIGHT(UI_PX(kBackButtonPadHorPx)),
-                LV_STYLE_CONST_MARGIN_RIGHT(UI_PX(kBackButtonGapPx)),
-                LV_STYLE_CONST_TEXT_COLOR(rgb(THEME_COLOR_SECONDARY)));
 
 LANDSCAPE_STYLE(kPrimaryButton, LV_STYLE_CONST_WIDTH(UI_PX(kPrimaryButtonWidthPx)),
                 LV_STYLE_CONST_HEIGHT(UI_PX(kTouchSizePx)), LV_STYLE_CONST_BG_COLOR(rgb(THEME_COLOR_PRIMARY)),
@@ -155,11 +126,6 @@ LANDSCAPE_STYLE(kPrimaryButton, LV_STYLE_CONST_WIDTH(UI_PX(kPrimaryButtonWidthPx
 
 LANDSCAPE_STYLE(kRenameButton, LV_STYLE_CONST_WIDTH(UI_PX(kRenameButtonWidthPx)),
                 LV_STYLE_CONST_HEIGHT(UI_PX(kEditorButtonHeightPx)));
-
-LANDSCAPE_STYLE(kStepButton, LV_STYLE_CONST_WIDTH(UI_PX(kStepButtonSizePx)),
-                LV_STYLE_CONST_HEIGHT(UI_PX(kStepButtonSizePx)), LV_STYLE_CONST_RADIUS(UI_PX(kStepperRadiusPx)),
-                LV_STYLE_CONST_BG_COLOR(rgb(THEME_COLOR_PRIMARY)),
-                LV_STYLE_CONST_BORDER_COLOR(rgb(THEME_COLOR_PRIMARY)), LV_STYLE_CONST_TEXT_FONT(UI_FONT(32)));
 
 LANDSCAPE_STYLE(kDeleteButton, LV_STYLE_CONST_WIDTH(UI_PX(kDeleteButtonWidthPx)),
                 LV_STYLE_CONST_HEIGHT(UI_PX(kEditorButtonHeightPx)), LV_STYLE_CONST_BG_OPA(LV_OPA_TRANSP),
@@ -173,12 +139,6 @@ LANDSCAPE_STYLE(kRowName, LV_STYLE_CONST_FLEX_GROW(1), LV_STYLE_CONST_TEXT_FONT(
 LANDSCAPE_STYLE(kRowNameActive, LV_STYLE_CONST_TEXT_COLOR(rgb(THEME_COLOR_ACCENT)));
 
 LANDSCAPE_STYLE(kEditorName, LV_STYLE_CONST_FLEX_GROW(1), LV_STYLE_CONST_TEXT_FONT(UI_FONT(32)));
-
-LANDSCAPE_STYLE(kValueCaption, LV_STYLE_CONST_TEXT_COLOR(rgb(THEME_COLOR_SECONDARY)),
-                LV_STYLE_CONST_TEXT_LETTER_SPACE(UI_PX(kCaptionLetterSpacePx)));
-// The large-value font of the other screens (EDIT, dashboard, calibration):
-// already in flash, where Montserrat 48 would add ~100 KB for this label alone.
-LANDSCAPE_STYLE(kValue, LV_STYLE_CONST_TEXT_FONT(UI_FONT(56)));
 
 LANDSCAPE_STYLE(kNote, LV_STYLE_CONST_TEXT_COLOR(rgb(kNoteColor)));
 LANDSCAPE_STYLE(kLimitNote, LV_STYLE_CONST_TEXT_COLOR(rgb(kNoteColor)),

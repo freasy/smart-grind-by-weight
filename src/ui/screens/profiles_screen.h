@@ -130,9 +130,6 @@ private:
 
     void create_top_bar(lv_obj_t* parent);
     void create_editor(lv_obj_t* parent);
-    // A Weight or Time block: [-] caption + value [+]. Returns the block.
-    lv_obj_t* create_stepper(lv_obj_t* parent, const char* caption, lv_obj_t** minus, lv_obj_t** value,
-                             lv_obj_t** plus);
     void create_row(int index, const ProfileEditorItem& item);
     void create_keyboard();
     void reset_keyboard(const char* name);
@@ -140,7 +137,8 @@ private:
     void show_values(float weight, float time_seconds);
     bool is_row(int index) const { return index >= 0 && index < row_count_; }
 
-    // The page's one event callback (on the root): passes the input codes on to on_event_.
+    // The page's one event callback (on the root): passes the input codes on to
+    // on_event_ (landscape_page::forward_input).
     static void on_root_event(lv_event_t* e);
 
     lv_event_cb_t on_event_ = nullptr;

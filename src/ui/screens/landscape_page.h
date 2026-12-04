@@ -39,6 +39,15 @@ constexpr int32_t kStatusIconSpacePx = 80;  // the BLE and warning icons sit in 
 constexpr int32_t kSeparatorWidthPx = 1;
 constexpr uint32_t kSeparatorColor = 0x333333;
 
+// The stepper (create_stepper) and other boxes with its look (LANDSCAPE_CARD).
+constexpr int32_t kStepperHeightPx = 112;
+constexpr int32_t kStepperPadHorPx = 12;
+constexpr int32_t kStepButtonSizePx = 76;  // - and +
+constexpr int32_t kCardRadiusPx = 14;      // the box and its - / +
+constexpr int32_t kCardBorderPx = 1;
+constexpr uint32_t kCardColor = 0x111111;
+constexpr uint32_t kCardBorderColor = 0x2C2C2C;
+
 // lv_color_hex() is not constexpr; constant styles need their colours at compile time.
 constexpr lv_color_t rgb(uint32_t hex) {
     return lv_color_t{static_cast<uint8_t>(hex & 0xFF), static_cast<uint8_t>((hex >> 8) & 0xFF),
@@ -53,9 +62,18 @@ extern const lv_style_t kRoot;         // page root: full screen, flex column, M
 extern const lv_style_t kTopBar;       // title row: kTopBarHeightPx, right corner free for the status icons
 extern const lv_style_t kSpacer;       // takes the free width of a flex row (pushes what follows to the right)
 extern const lv_style_t kPageButton;   // flat dark button, centred label; add a role style for size and colour
+extern const lv_style_t kBackButton;   // kPageButton role: "< Settings", "< Cancel" left of the title, flat text
 extern const lv_style_t kTitle;        // page title (Montserrat 28)
 extern const lv_style_t kHint;         // warning-coloured note, e.g. "Needs a load cell"
 extern const lv_style_t kUnavailable;  // greyed (half opacity): style_as_unavailable_shared(), or for LV_STATE_DISABLED
+
+// The stepper's parts (create_stepper). The caption and value looks also suit
+// other captioned values.
+extern const lv_style_t kStepper;       // the box: full width, - value + side by side
+extern const lv_style_t kStepperValue;  // caption above the value, between - and +
+extern const lv_style_t kStepButton;    // kPageButton role: - and +
+extern const lv_style_t kValueCaption;  // "WEIGHT", "KNOWN WEIGHT": grey, letter-spaced
+extern const lv_style_t kValue;         // large value (Montserrat 56)
 
 // ---- Widgets -----------------------------------------------------------------
 
@@ -74,8 +92,30 @@ lv_obj_t* create_container(lv_obj_t* parent, const lv_style_t& look);
 lv_obj_t* create_label(lv_obj_t* parent, const char* text, const lv_style_t* look = nullptr);
 // A kPageButton + `role` button with a label (`text` not copied); passes input up.
 lv_obj_t* create_page_button(lv_obj_t* parent, const char* text, const lv_style_t& role);
+// A stepper, full width:  [ - ]  CAPTION / value  [ + ]  in a dark rounded box.
+// `caption` is not copied; the value label starts empty (set_label_text_if_changed).
+// Returns the box; - and + pass their input up.
+lv_obj_t* create_stepper(lv_obj_t* parent, const char* caption, lv_obj_t** minus, lv_obj_t** value,
+                         lv_obj_t** plus);
 // lv_label_set_text() copies and redraws even the same text; this skips that.
 void set_label_text_if_changed(lv_obj_t* label, const char* text);
+// For a fixed text that changes (e.g. with a step): not copied, and not redrawn
+// when it already shows (lv_label_set_text_static() redraws even the same text).
+// `text` must outlive the label (string literals).
+void set_static_text_if_changed(lv_obj_t* label, const char* text);
+
+// ---- Input -------------------------------------------------------------------
+// For pages whose controller handles all their input. In the root's callback
+// (create_root), page_of<Page>(e) is the page, and forward_input() passes the
+// input codes to the controller's callback: CLICKED, SHORT_CLICKED,
+// LONG_PRESSED, RELEASED, PRESS_LOST and VALUE_CHANGED, with the root's event
+// user data. Drawing, layout and every other code stop there.
+bool is_input_event(lv_event_code_t code);
+void forward_input(lv_event_t* e, lv_event_cb_t on_input);
+template <typename Page>
+Page* page_of(lv_event_t* e) {
+    return static_cast<Page*>(lv_obj_get_user_data(lv_event_get_current_target_obj(e)));
+}
 
 }  // namespace landscape_page
 
@@ -106,6 +146,11 @@ void set_label_text_if_changed(lv_obj_t* label, const char* text);
 
 // An opaque background.
 #define LANDSCAPE_FILL(color) LV_STYLE_CONST_BG_COLOR(landscape_page::rgb(color)), LV_STYLE_CONST_BG_OPA(LV_OPA_COVER)
+
+// The stepper's dark rounded box with a thin border, for boxes that look like it.
+#define LANDSCAPE_CARD                                                                              \
+    LANDSCAPE_FILL(landscape_page::kCardColor), LV_STYLE_CONST_RADIUS(UI_PX(landscape_page::kCardRadiusPx)), \
+        LANDSCAPE_BORDER(LV_BORDER_SIDE_FULL, landscape_page::kCardBorderPx, landscape_page::kCardBorderColor)
 
 // Defines the constant style `name` from its property list.
 #define LANDSCAPE_STYLE(name, ...)                                                                  \

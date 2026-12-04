@@ -16,10 +16,6 @@ using landscape_page::create_page_button;
 using landscape_page::set_label_text_if_changed;
 
 namespace {
-// The input codes the controller gets; drawing, layout and the other codes stay here.
-constexpr lv_event_code_t kInputEvents[] = {LV_EVENT_CLICKED,  LV_EVENT_SHORT_CLICKED, LV_EVENT_LONG_PRESSED,
-                                            LV_EVENT_RELEASED, LV_EVENT_PRESS_LOST,    LV_EVENT_VALUE_CHANGED};
-
 // States that switch a constant style on (no style list change, no redraw when unchanged).
 constexpr lv_state_t kEditingState = LV_STATE_CHECKED;   // the row being edited
 constexpr lv_state_t kNameErrorState = LV_STATE_USER_1;  // empty name: red border
@@ -32,15 +28,6 @@ constexpr name_keyboard::LastRow kKeyboardLastRow = name_keyboard::LastRow::SPAC
 
 constexpr size_t kValueTextSize = 12;  // "1000.0g", "60.0s"
 constexpr size_t kRowTargetsTextSize = 2 * kValueTextSize + sizeof(" " LV_SYMBOL_BULLET " ");
-
-bool is_input_event(lv_event_code_t code) {
-    for (lv_event_code_t input : kInputEvents) {
-        if (code == input) {
-            return true;
-        }
-    }
-    return false;
-}
 
 // One line ending with "..." when too long (names), in the width its flex row gives it.
 void make_single_line(lv_obj_t* label) {
@@ -95,7 +82,7 @@ void ProfilesScreen::destroy() {
 
 void ProfilesScreen::create_top_bar(lv_obj_t* parent) {
     lv_obj_t* bar = create_container(parent, page::kTopBar);
-    widgets_.back_button = create_page_button(bar, LV_SYMBOL_LEFT " Settings", style::kBackButton);
+    widgets_.back_button = create_page_button(bar, LV_SYMBOL_LEFT " Settings", page::kBackButton);
     create_label(bar, "Profiles", &page::kTitle);
     create_container(bar, page::kSpacer);  // pushes the limit note and "+ Add" to the right
 
@@ -113,13 +100,13 @@ void ProfilesScreen::create_editor(lv_obj_t* parent) {
     make_single_line(widgets_.editor_name);
     widgets_.rename_button = create_page_button(name_row, LV_SYMBOL_EDIT " Rename", style::kRenameButton);
 
-    lv_obj_t* weight_block =
-        create_stepper(editor, "WEIGHT", &widgets_.weight_minus, &widgets_.weight_value, &widgets_.weight_plus);
+    lv_obj_t* weight_block = page::create_stepper(editor, "WEIGHT", &widgets_.weight_minus, &widgets_.weight_value,
+                                                  &widgets_.weight_plus);
     if (time_only_) {
         style_as_unavailable_shared(weight_block);  // greyed, - and + no longer react
         create_label(editor, "Weight needs a load cell.", &page::kHint);
     }
-    create_stepper(editor, "TIME", &widgets_.time_minus, &widgets_.time_value, &widgets_.time_plus);
+    page::create_stepper(editor, "TIME", &widgets_.time_minus, &widgets_.time_value, &widgets_.time_plus);
 
     // Delete, or for the last profile the note why it is missing (show_editor).
     lv_obj_t* footer = create_container(editor, style::kFooter);
@@ -127,19 +114,6 @@ void ProfilesScreen::create_editor(lv_obj_t* parent) {
     widgets_.last_profile_note = create_label(footer, "The last profile cannot be deleted.", &style::kNote);
     lv_obj_set_hidden(widgets_.last_profile_note, true);
     widgets_.delete_button = create_page_button(footer, LV_SYMBOL_TRASH " Delete", style::kDeleteButton);
-}
-
-lv_obj_t* ProfilesScreen::create_stepper(lv_obj_t* parent, const char* caption, lv_obj_t** minus, lv_obj_t** value,
-                                         lv_obj_t** plus) {
-    lv_obj_t* block = create_container(parent, style::kStepper);
-    *minus = create_page_button(block, LV_SYMBOL_MINUS, style::kStepButton);
-
-    lv_obj_t* value_column = create_container(block, style::kStepperValue);
-    create_label(value_column, caption, &style::kValueCaption);
-    *value = create_label(value_column, "", &style::kValue);
-
-    *plus = create_page_button(block, LV_SYMBOL_PLUS, style::kStepButton);
-    return block;
 }
 
 void ProfilesScreen::show_list(const ProfileEditorItem items[], int count, int editing_index, bool can_add) {
@@ -300,7 +274,7 @@ void ProfilesScreen::create_keyboard() {
     keyboard_.root = keyboard_page;
 
     lv_obj_t* bar = create_container(keyboard_page, page::kTopBar);
-    keyboard_.cancel_button = create_page_button(bar, LV_SYMBOL_LEFT " Cancel", style::kBackButton);
+    keyboard_.cancel_button = create_page_button(bar, LV_SYMBOL_LEFT " Cancel", page::kBackButton);
     create_label(bar, "Name", &page::kTitle);
     create_container(bar, page::kSpacer);  // pushes OK to the right, left of the status icons
     keyboard_.ok_button = create_page_button(bar, LV_SYMBOL_OK " OK", style::kPrimaryButton);
@@ -362,13 +336,8 @@ const char* ProfilesScreen::name_text() const {
 }
 
 void ProfilesScreen::on_root_event(lv_event_t* e) {
-    if (!is_input_event(lv_event_get_code(e))) {
-        return;
-    }
-    auto* screen = static_cast<ProfilesScreen*>(lv_obj_get_user_data(lv_event_get_current_target_obj(e)));
-    if (screen && screen->on_event_) {
-        screen->on_event_(e);  // its user data is the controller's (the root's registration)
-    }
+    const ProfilesScreen* screen = page::page_of<ProfilesScreen>(e);
+    page::forward_input(e, screen ? screen->on_event_ : nullptr);  // the event's user data is the controller's
 }
 
 #endif  // HW_DISPLAY_NATIVE_LAYOUT

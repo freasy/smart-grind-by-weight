@@ -2,6 +2,8 @@
 
 **Turn any grinder into a precision smart grind-by-weight system**
 
+> **This fork** runs the firmware on a motorised grinding station for the KINGrinder K6, with a 5" landscape touch screen. See **[This fork: the K6 grinder station](#-this-fork-the-k6-grinder-station)**. Everything below that section is the original project by [jaapp](https://github.com/jaapp/smart-grind-by-weight).
+
 <table>
 <tr>
 <td width="50%">
@@ -29,6 +31,81 @@ The Smart Grind-by-Weight is a user-friendly, touch interface-driven, highly acc
 **Upgrade cost:** €30-40 in parts  
 **Target accuracy:** ±0.03g tolerance  
 **No regrets**: No permanent modifications, and original grind-by-time mode is also available
+
+---
+
+## ☕ This fork: the K6 grinder station
+
+<table>
+<tr>
+<td width="45%">
+
+[<img src="media/k6-station-front.jpg" alt="K6 grinder station, front view" width="100%">](media/k6-station-front.jpg)
+
+</td>
+<td width="55%">
+
+[<img src="media/k6-station-dashboard.jpg" alt="The station's 5-inch touch screen showing the grind dashboard" width="100%">](media/k6-station-dashboard.jpg)
+
+</td>
+</tr>
+</table>
+
+This fork makes the firmware the controller of a motorised grinding station for the KINGrinder K6 hand grinder. The station is my own, heavily modified remix of [Nagual's K6 conversion](https://www.printables.com/model/1621520-manual-coffee-grinder-conversion-kingrinder-k6) (see [Credits](#credits)). A DC gear motor turns the K6, a load cell weighs the cup, and a Guition 5" touch screen in landscape runs the grinder. The original Waveshare build still compiles from the same code.
+
+### What this fork adds
+
+- **Landscape station UI (800×480):**
+  - a three-column dashboard: profile and Weight | Time, the profile list or the live grind graph, and live data;
+  - a one-page Settings screen;
+  - a Profiles page;
+  - a Scale + Calibrate page.
+- **Editable profiles:** add, rename, delete and edit profiles on the device (up to 8 on the station, 5 on the Waveshare). MOKA 4 is added to the defaults.
+- **Time-only mode:** for a grinder without a load cell. It grinds by time, and the scale features are greyed out.
+- **DC motor drive:** PWM through a DFRobot DRI0042 H-bridge.
+  - Soft start: 40 → 100 % duty over 300 ms.
+  - Coasting stop: the motor runs out and is braked after 2 s. Only faults brake at once.
+  - Stall guard: a weight grind stops when no coffee reaches the cup.
+- **Screensaver:** coffee grounds falling into a cup after 2 minutes idle.
+- **Smaller additions:**
+  - a notice after a grind was interrupted by a power loss;
+  - a green screen while grinding;
+  - grind events that can no longer be lost on the way to the UI.
+
+### Station hardware
+
+| Part | Role |
+|---|---|
+| Guition JC8048W550 | ESP32-S3 with a 5" 800×480 capacitive touch screen: the controller |
+| Aslong PG42-775, 24 V, 90 rpm | Gear motor that turns the K6 |
+| DFRobot DRI0042 | H-bridge motor driver (PWM, direction, brake) |
+| Mean Well LRS-150-24 | 24 V / 6.5 A power supply |
+| HX711 + load cell | Weighs the cup |
+
+Pins, wiring and build environments: [DEVELOPMENT.md → Guition JC8048W550](docs/DEVELOPMENT.md#-experimental-guition-jc8048w550-test-bench).
+
+<table>
+<tr>
+<td width="62%">
+
+[<img src="media/k6-station-exploded.jpg" alt="Exploded view of the K6 grinder station" width="100%">](media/k6-station-exploded.jpg)
+
+</td>
+<td width="38%">
+
+[<img src="media/k6-station-rear.jpg" alt="K6 grinder station, rear view" width="100%">](media/k6-station-rear.jpg)
+
+</td>
+</tr>
+</table>
+
+### Credits
+
+- **Firmware:** a fork of **[smart-grind-by-weight](https://github.com/jaapp/smart-grind-by-weight)** by jaapp. It supplies the grind-by-weight algorithm, the UI, the BLE tools and the analytics.
+- **Station design:** my own remix of **["Manual Coffee Grinder Conversion (Kingrinder K6)"](https://www.printables.com/model/1621520-manual-coffee-grinder-conversion-kingrinder-k6) by [Nagual](https://www.printables.com/@nagual_1861354)**. Nagual's design is itself a remix of **["Manual Coffee Grinder Conversion (J-Max)"](https://www.printables.com/model/390728-manual-coffee-grinder-conversion-j-max) by [Adam Cook](https://www.printables.com/@AdamCook_192295)**.
+  - **What changed:** the design is heavily modified for a 24 V gear motor, the 5" touch screen, a load cell under the cup and the electronics, so the original files no longer build this station.
+  - **Licence:** both designs are licensed [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). The remixed station design and its renders (`media/k6-station-*.jpg`) are shared under the same licence: **CC BY-NC-SA 4.0**, non-commercial. The firmware in this repository keeps its own licence.
+  - **No STL files yet:** this repository does not include the station's STL files.
 
 ---
 
@@ -80,7 +157,7 @@ flowchart LR
 
 If you want to modify the code or contribute to development, see **[DEVELOPMENT.md](docs/DEVELOPMENT.md)** for build instructions.
 
-**Experimental test bench:** the firmware also builds for the Guition JC8048W550 (5" 800x480 touch panel) as a bigger-screen test bench with a simulated load cell. See [DEVELOPMENT.md](docs/DEVELOPMENT.md#-experimental-guition-jc8048w550-test-bench).
+**Guition JC8048W550:** the firmware also builds for the Guition JC8048W550 (5" 800x480 touch panel), the controller of this fork's [K6 grinder station](#-this-fork-the-k6-grinder-station), with a real or a simulated load cell. See [DEVELOPMENT.md](docs/DEVELOPMENT.md#-experimental-guition-jc8048w550-test-bench).
 
 **Design Files:** The complete Fusion 360 design is available at `3d_files/smart-grind-by-weight. Eureka Mignon.f3z` for modification and adaptation to other grinder models.
 

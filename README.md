@@ -107,7 +107,12 @@ Pins, wiring and build environments: [DEVELOPMENT.md → Guition JC8048W550](doc
 
 - **Firmware:** a fork of **[smart-grind-by-weight](https://github.com/jaapp/smart-grind-by-weight)** by jaapp. It supplies the grind-by-weight algorithm, the UI, the BLE tools and the analytics.
 - **Station design:** my own remix of **["Manual Coffee Grinder Conversion (Kingrinder K6)"](https://www.printables.com/model/1621520-manual-coffee-grinder-conversion-kingrinder-k6) by [Nagual](https://www.printables.com/@nagual_1861354)**. Nagual's design is itself a remix of **["Manual Coffee Grinder Conversion (J-Max)"](https://www.printables.com/model/390728-manual-coffee-grinder-conversion-j-max) by [Adam Cook](https://www.printables.com/@AdamCook_192295)**.
-  - **What changed:** the design is heavily modified for a 24 V gear motor, the 5" touch screen, a load cell under the cup and the electronics, so the original files no longer build this station.
+  - **What changed:**
+    - the column is widened by 38 mm;
+    - a 24 V gear motor sits on top;
+    - the power supply and electronics are inside the column;
+    - new parts add the 5" touch screen housing and a load cell scale under the cup.
+    - The original files no longer build this station.
   - **Licence:** both designs are licensed [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). The remixed station design, its printable files (`3d_files/k6-station/`) and its renders (`media/k6-station-*.jpg`) are shared under the same licence: **CC BY-NC-SA 4.0**, non-commercial. The firmware in this repository keeps its own licence.
   - **Printable files:** [3d_files/k6-station/](3d_files/k6-station/) has the STLs, the part list and the print notes.
 

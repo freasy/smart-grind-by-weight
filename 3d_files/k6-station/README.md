@@ -30,14 +30,13 @@ The printed parts of the motorised KINGrinder K6 station that this fork's firmwa
 
 ## Tested so far
 
-- **Checked with prints:**
+- **Checked with prints and assembly:**
   - the screen mount's hole spacing (02, 03);
   - the HX711 holder (11);
-  - the back cover's driver window and the driver cradle (08).
+  - the back cover (08): the driver window, the driver cradle and the power-inlet cutout;
+  - the motor bracket (01): the motor fits, boss and screws included.
 - **Not verified on hardware yet:**
-  - the back cover's power-inlet cutout (08): sized from a drawing of the inlet family, not from the part;
-  - the scale base and cup holder (09, 10): drawn from the load cell's drawing and an estimated cup;
-  - the motor bracket (01): the seller has not confirmed the motor's boss diameter and screw depth.
+  - the scale base and cup holder (09, 10): drawn from the load cell's drawing and an estimated cup size. The load cell has not arrived yet.
 
 ## Dowel pins
 

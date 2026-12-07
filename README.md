@@ -1,5 +1,9 @@
 # Smart Grind-by-Weight
 
+> **⚠️ Work in progress (K6 station fork)**
+> - **Load cell not tested yet:** the station's load cell is still in the mail. Grinding by weight and calibration are untested on the real K6 station so far; grinding by time works.
+> - **Station design in progress:** printed parts may still change (the bean funnel is being redesigned), and there are no assembly instructions yet.
+
 **Turn any grinder into a precision smart grind-by-weight system**
 
 > **This fork** runs the firmware on a motorised grinding station for the KINGrinder K6, with a 5" landscape touch screen. See **[This fork: the K6 grinder station](#-this-fork-the-k6-grinder-station)**. Everything below that section is the original project by [jaapp](https://github.com/jaapp/smart-grind-by-weight).
@@ -59,7 +63,7 @@ This fork makes the firmware the controller of a motorised grinding station for 
   - a three-column dashboard: profile and Weight | Time, the profile list or the live grind graph, and live data;
   - a one-page Settings screen;
   - a Profiles page;
-  - a Scale + Calibrate page.
+  - a Scale + Calibrate page is in progress and not on `main` yet.
 - **Editable profiles:** add, rename, delete and edit profiles on the device (up to 8 on the station, 5 on the Waveshare). MOKA 4 is added to the defaults.
 - **Time-only mode:** for a grinder without a load cell. It grinds by time, and the scale features are greyed out.
 - **DC motor drive:** PWM through a DFRobot DRI0042 H-bridge.
@@ -104,8 +108,8 @@ Pins, wiring and build environments: [DEVELOPMENT.md → Guition JC8048W550](doc
 - **Firmware:** a fork of **[smart-grind-by-weight](https://github.com/jaapp/smart-grind-by-weight)** by jaapp. It supplies the grind-by-weight algorithm, the UI, the BLE tools and the analytics.
 - **Station design:** my own remix of **["Manual Coffee Grinder Conversion (Kingrinder K6)"](https://www.printables.com/model/1621520-manual-coffee-grinder-conversion-kingrinder-k6) by [Nagual](https://www.printables.com/@nagual_1861354)**. Nagual's design is itself a remix of **["Manual Coffee Grinder Conversion (J-Max)"](https://www.printables.com/model/390728-manual-coffee-grinder-conversion-j-max) by [Adam Cook](https://www.printables.com/@AdamCook_192295)**.
   - **What changed:** the design is heavily modified for a 24 V gear motor, the 5" touch screen, a load cell under the cup and the electronics, so the original files no longer build this station.
-  - **Licence:** both designs are licensed [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). The remixed station design and its renders (`media/k6-station-*.jpg`) are shared under the same licence: **CC BY-NC-SA 4.0**, non-commercial. The firmware in this repository keeps its own licence.
-  - **No STL files yet:** this repository does not include the station's STL files.
+  - **Licence:** both designs are licensed [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). The remixed station design, its printable files (`3d_files/k6-station/`) and its renders (`media/k6-station-*.jpg`) are shared under the same licence: **CC BY-NC-SA 4.0**, non-commercial. The firmware in this repository keeps its own licence.
+  - **Printable files:** [3d_files/k6-station/](3d_files/k6-station/) has the STLs, the part list and the print notes.
 
 ---
 

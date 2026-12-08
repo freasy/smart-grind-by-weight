@@ -13,6 +13,7 @@
 #include "../config/logging.h"
 #include <Arduino.h>
 #include <esp_heap_caps.h>
+#include <esp_system.h>
 #include <cmath>
 
 DisplayManager* g_display_manager = nullptr;
@@ -57,6 +58,18 @@ void DisplayManager::init() {
     backlight_ready = ledcAttach(HW_BACKLIGHT_PIN, HW_BACKLIGHT_PWM_FREQ_HZ, HW_BACKLIGHT_PWM_RESOLUTION_BITS);
     if (!backlight_ready) {
         LOG_BLE("[DISPLAY] ERROR: Backlight PWM attach failed on GPIO%d\n", HW_BACKLIGHT_PIN);
+    }
+
+    // Below full brightness the backlight driver is switched on and off at the
+    // PWM frequency, and every switch-on draws a current spike. A weak 5 V supply
+    // (the DRI0042's 500 mA regulator) sags on those spikes and the chip resets,
+    // and a saved dimmed brightness would then reset it again at every boot.
+    // After a brownout reset the backlight therefore stays fully on (steady, no
+    // switching) for this session; the saved values apply again at the next
+    // normal start.
+    backlight_held_full = (esp_reset_reason() == ESP_RST_BROWNOUT) || (DEBUG_SIMULATE_BROWNOUT_BOOT != 0);
+    if (backlight_held_full) {
+        LOG_BLE("[DISPLAY] Last reset was a brownout: backlight held at 100%% for this session\n");
     }
 
     lv_init();
@@ -181,6 +194,7 @@ void DisplayManager::set_brightness(float brightness) {
     // Clamp brightness to valid hardware range [0.0, 1.0]
     if (brightness < 0.0f) brightness = 0.0f;
     if (brightness > 1.0f) brightness = 1.0f;
+    if (backlight_held_full) brightness = 1.0f;  // see init(): no PWM switching after a brownout
 
     if (!ledcWrite(HW_BACKLIGHT_PIN, brightness_to_duty(brightness))) {
         LOG_BLE("[DISPLAY] ERROR: Backlight PWM write failed\n");

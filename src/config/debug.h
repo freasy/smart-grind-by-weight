@@ -23,6 +23,10 @@
     #define DEBUG_UI_DROP_STATE_EVENT_EVERY 0                                      // Stress test: > 0 treats every Nth UI state event as not queued (exercises the UI resync); default off
 #endif
 
+#ifndef DEBUG_SIMULATE_BROWNOUT_BOOT
+    #define DEBUG_SIMULATE_BROWNOUT_BOOT 0                                         // Bench test: 1 = every boot acts as if the last reset was a brownout (Guition backlight held at 100 %); default off
+#endif
+
 #ifndef DEBUG_ENABLE_GRINDER_BACKGROUND_INDICATOR
     #define DEBUG_ENABLE_GRINDER_BACKGROUND_INDICATOR 0                             // 1 = background turns dark yellow while the motor runs (debug); default off
 #endif

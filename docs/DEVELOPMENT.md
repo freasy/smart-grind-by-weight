@@ -76,6 +76,7 @@ State events (phase changes, completion, timeout, stop) and progress samples rea
 | Flag | Effect | Expected log |
 |---|---|---|
 | `DEBUG_UI_STALL_MS=300` | Every UI task cycle waits 300 ms, like a very slow redraw | `UI behind: N oldest progress samples dropped`; no state event lost, the completion screen shows |
+| `DEBUG_SIMULATE_BROWNOUT_BOOT=1` | Every boot acts as if the last reset was a brownout (Guition): the backlight stays at 100 % whatever the brightness settings say | `[DISPLAY] Last reset was a brownout: backlight held at 100% for this session` |
 | `DEBUG_UI_DROP_STATE_EVENT_EVERY=3` | Every 3rd state event is treated as not queued | `could not be queued` followed by one `Resync to phase ...` per loss; the screens still follow the grind |
 
 Example (Guition mock): `PLATFORMIO_BUILD_FLAGS="-DDEBUG_UI_STALL_MS=300" pio run -e guition-jc8048w550-mock -t upload`
@@ -192,11 +193,13 @@ python3 tools/grinder.py info --device GrindByWeight-5in
 | G0..G5 | 5, 6, 7, 15, 16, 4 |
 | B0..B4 | 8, 3, 46, 9, 1 |
 | Panel timing | 22 MHz pixel clock (~53.7 Hz), falling edge, porches 8/4/8 (H and V) |
-| Backlight | GPIO2, LEDC PWM 200 Hz, linear |
+| Backlight | GPIO2, LEDC PWM 200 Hz, linear; after a brownout reset held at 100 % (steady, no PWM) for that session |
 | GT911 touch (I2C0) | SDA 19, SCL 20, RST 38, address 0x5D (0x14 also probed) |
 | UART0 / CH340 (header P5) | TX 43, RX 44 |
 | Header P4 | GND, 3V3, GPIO17, GPIO18 |
 | SD card slot | CS 10, MOSI/CMD 11, SCK 12, MISO/DAT0 13 |
+
+**Backlight and weak 5 V supplies:** below 100 % the backlight driver is switched at 200 Hz, and every switch-on draws a current spike. On a weak 5 V supply (the DRI0042's 5VO, an LM2575 rated 500 mA) those spikes brown the chip out; a saved dimmed brightness then reset it again at every boot. `DisplayManager::init()` reads `esp_reset_reason()`: after `ESP_RST_BROWNOUT` the backlight stays fully on (steady high, no switching) for that session, also for the 5-min dim, the screensaver and slider previews; the saved values still change and apply again at the next normal start. The real fix is a 5 V supply of at least 1 A for the Guition.
 
 ### Load Cell / Motor Pins
 

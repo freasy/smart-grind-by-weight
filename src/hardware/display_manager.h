@@ -17,6 +17,7 @@ private:
 #if defined(HW_BOARD_GUITION_JC8048W550)
     RgbPanelDriver rgb_panel;  // double-buffered panel; gfx_device stays unused
     bool backlight_ready;
+    bool backlight_held_full;  // after a brownout reset: backlight fully on, no PWM dimming
 #else
     Arduino_DataBus* bus;
 #endif

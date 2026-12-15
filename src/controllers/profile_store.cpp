@@ -1,5 +1,6 @@
 #include "profile_store.h"
 #include <Arduino.h>
+#include <stddef.h>
 #include <string.h>
 
 namespace {
@@ -31,11 +32,16 @@ struct BlobEntry {
     char name[USER_PROFILE_NAME_MAX_LENGTH];
     float weight;
     float time_seconds;
+    uint8_t grinder_setting;
 };
 #pragma pack(pop)
 
 static_assert(sizeof(BlobHeader) == 4, "Profile blob header layout changed");
-static_assert(sizeof(BlobEntry) == 20, "Profile blob entry layout changed");
+static_assert(sizeof(BlobEntry) == 21, "Profile blob entry layout changed");
+
+// Entries of the first firmware with this layout end before grinder_setting. They
+// must stay readable: rejecting them would replace the user's profiles.
+constexpr size_t kMinEntrySize = offsetof(BlobEntry, grinder_setting);
 
 // Upper bound for blobs written by newer firmware with appended fields.
 constexpr size_t kMaxHeaderSize = 64;
@@ -46,12 +52,37 @@ void log_write_failure(const char* key) {
     LOG_BLE("[PROFILES] ERROR: NVS write failed for key '%s'\n", key);
 }
 
-void set_profile(Profile& profile, uint8_t id, const char* name, float weight, float time_seconds) {
+// The factory profiles; the index is the profile id.
+struct FactoryProfile {
+    const char* name;
+    uint8_t grinder_setting;
+};
+constexpr FactoryProfile kFactoryProfiles[] = {
+    {"SINGLE", USER_SINGLE_ESPRESSO_GRINDER_SETTING},
+    {"DOUBLE", USER_DOUBLE_ESPRESSO_GRINDER_SETTING},
+    {"CUSTOM", USER_CUSTOM_PROFILE_GRINDER_SETTING},
+    {"MOKA 4", USER_MOKA4_PROFILE_GRINDER_SETTING},
+};
+
+void set_factory_profile(Profile& profile, uint8_t id, float weight, float time_seconds) {
     profile.id = id;
-    strncpy(profile.name, name, sizeof(profile.name) - 1);
+    strncpy(profile.name, kFactoryProfiles[id].name, sizeof(profile.name) - 1);
     profile.name[sizeof(profile.name) - 1] = '\0';
     profile.weight = weight;
     profile.time_seconds = time_seconds;
+    profile.grinder_setting = kFactoryProfiles[id].grinder_setting;
+}
+
+// For a list without settings: a profile with a factory name gets that name's
+// default, every other profile none. The id does not matter: renaming CUSTOM to
+// "MOKA 4" makes it a moka pot profile.
+uint8_t default_grinder_setting(const char* name) {
+    for (const FactoryProfile& factory : kFactoryProfiles) {
+        if (strcmp(name, factory.name) == 0) {
+            return factory.grinder_setting;
+        }
+    }
+    return 0;
 }
 
 }  // namespace
@@ -78,7 +109,7 @@ LoadResult load_list(Preferences& prefs, ProfileList& out) {
     memcpy(&header, buffer, sizeof(header));
     const bool header_ok = header.version >= kBlobVersion &&
                            header.header_size >= sizeof(BlobHeader) &&
-                           header.entry_size >= sizeof(BlobEntry) &&
+                           header.entry_size >= kMinEntrySize &&
                            header.count >= 1 && header.count <= USER_PROFILE_MAX_COUNT &&
                            length >= static_cast<size_t>(header.header_size) + header.count * header.entry_size;
     if (!header_ok) {
@@ -90,15 +121,19 @@ LoadResult load_list(Preferences& prefs, ProfileList& out) {
     memset(&out, 0, sizeof(out));
     out.count = header.count;
     for (uint8_t i = 0; i < header.count; ++i) {
-        // Read only the known prefix of each entry; newer fields are skipped.
-        BlobEntry entry;
-        memcpy(&entry, buffer + header.header_size + i * header.entry_size, sizeof(entry));
+        // Read only the known prefix of each entry; newer fields are skipped, fields
+        // an older firmware did not write stay 0.
+        BlobEntry entry = {};
+        const size_t known_size = header.entry_size < sizeof(entry) ? header.entry_size : sizeof(entry);
+        memcpy(&entry, buffer + header.header_size + i * header.entry_size, known_size);
         Profile& profile = out.entries[i];
         profile.id = entry.id;
         memcpy(profile.name, entry.name, sizeof(profile.name));
         profile.name[sizeof(profile.name) - 1] = '\0';
         profile.weight = entry.weight;
         profile.time_seconds = entry.time_seconds;
+        profile.grinder_setting =
+            header.entry_size > kMinEntrySize ? entry.grinder_setting : default_grinder_setting(profile.name);
     }
     return LoadResult::OK;
 }
@@ -117,6 +152,7 @@ bool save_list(Preferences& prefs, const ProfileList& list) {
         memcpy(entry.name, profile.name, sizeof(entry.name));
         entry.weight = profile.weight;
         entry.time_seconds = profile.time_seconds;
+        entry.grinder_setting = profile.grinder_setting;
         memcpy(buffer + sizeof(header) + i * sizeof(BlobEntry), &entry, sizeof(entry));
     }
 
@@ -154,16 +190,16 @@ void build_initial(Preferences& prefs, ProfileList& out) {
 
     // Ids 0-2 keep the meaning the legacy firmware gave profile_id in grind logs.
     // Each legacy key is optional: firmware before grind-by-time had no time keys.
-    set_profile(out.entries[0], 0, "SINGLE",
-                prefs.getFloat(kLegacyWeightKeys[0], USER_SINGLE_ESPRESSO_WEIGHT_G),
-                prefs.getFloat(kLegacyTimeKeys[0], USER_SINGLE_ESPRESSO_TIME_S));
-    set_profile(out.entries[1], 1, "DOUBLE",
-                prefs.getFloat(kLegacyWeightKeys[1], USER_DOUBLE_ESPRESSO_WEIGHT_G),
-                prefs.getFloat(kLegacyTimeKeys[1], USER_DOUBLE_ESPRESSO_TIME_S));
-    set_profile(out.entries[2], 2, "CUSTOM",
-                prefs.getFloat(kLegacyWeightKeys[2], USER_CUSTOM_PROFILE_WEIGHT_G),
-                prefs.getFloat(kLegacyTimeKeys[2], USER_CUSTOM_PROFILE_TIME_S));
-    set_profile(out.entries[3], 3, "MOKA 4", USER_MOKA4_PROFILE_WEIGHT_G, USER_MOKA4_PROFILE_TIME_S);
+    set_factory_profile(out.entries[0], 0,
+                        prefs.getFloat(kLegacyWeightKeys[0], USER_SINGLE_ESPRESSO_WEIGHT_G),
+                        prefs.getFloat(kLegacyTimeKeys[0], USER_SINGLE_ESPRESSO_TIME_S));
+    set_factory_profile(out.entries[1], 1,
+                        prefs.getFloat(kLegacyWeightKeys[1], USER_DOUBLE_ESPRESSO_WEIGHT_G),
+                        prefs.getFloat(kLegacyTimeKeys[1], USER_DOUBLE_ESPRESSO_TIME_S));
+    set_factory_profile(out.entries[2], 2,
+                        prefs.getFloat(kLegacyWeightKeys[2], USER_CUSTOM_PROFILE_WEIGHT_G),
+                        prefs.getFloat(kLegacyTimeKeys[2], USER_CUSTOM_PROFILE_TIME_S));
+    set_factory_profile(out.entries[3], 3, USER_MOKA4_PROFILE_WEIGHT_G, USER_MOKA4_PROFILE_TIME_S);
 
     out.count = 4;
     out.next_id = 4;

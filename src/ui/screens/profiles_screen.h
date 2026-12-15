@@ -16,6 +16,8 @@ enum class ProfilesControl {
     WEIGHT_PLUS,
     TIME_MINUS,
     TIME_PLUS,
+    GRINDER_MINUS,
+    GRINDER_PLUS,
     DELETE,
     KEY_CANCEL,    // keyboard top bar: "< Cancel"
     KEY_OK,        // keyboard top bar: OK
@@ -23,13 +25,14 @@ enum class ProfilesControl {
 };
 
 // Landscape Profiles page of the big display (800x480): every profile in a
-// list on the left, the one being edited on the right (name + Rename, Weight
-// and Time with - / +, Delete), and a full-width name keyboard over the page.
+// list on the left, the one being edited on the right (name + Rename, Weight,
+// Time and Grinder with - / +, Delete), and a full-width name keyboard over the page.
 //
 //   < Settings   Profiles                            [8 of 8] [+ Add]  (icons)
 //   SINGLE           9.0g • 5.0s | DOUBLE                      [Rename]
 //  |DOUBLE •        18.0g • 10.0s| [ - ]     WEIGHT 18.0g        [ + ]
 //   CUSTOM          21.5g • 12.0s| [ - ]     TIME   10.0s        [ + ]
+//                                | [ - ]     GRINDER  30         [ + ]
 //                                | Saved automatically.        [Delete]
 //
 // Pure view: the page exists only while it is shown (create / destroy), the
@@ -79,6 +82,8 @@ public:
     // New targets of profile `index`: its row and, when it is the row being
     // edited, the editor's values. Unchanged texts are not redrawn.
     void update_targets(int index, float weight, float time_seconds);
+    // The edited profile's grinder setting in the editor (the rows have no room for it).
+    void show_grinder_setting(uint8_t setting);
 
     // Name keyboard over the whole page: "< Cancel", "Name", OK, a text field
     // (USER_PROFILE_NAME_MAX_CHARS, name_keyboard::kAcceptedChars) holding
@@ -115,6 +120,9 @@ private:
         lv_obj_t* time_minus = nullptr;
         lv_obj_t* time_value = nullptr;
         lv_obj_t* time_plus = nullptr;
+        lv_obj_t* grinder_minus = nullptr;
+        lv_obj_t* grinder_value = nullptr;
+        lv_obj_t* grinder_plus = nullptr;
         lv_obj_t* delete_button = nullptr;
         lv_obj_t* last_profile_note = nullptr;
     };
@@ -130,6 +138,8 @@ private:
 
     void create_top_bar(lv_obj_t* parent);
     void create_editor(lv_obj_t* parent);
+    lv_obj_t* create_value_stepper(lv_obj_t* parent, const char* caption, lv_obj_t** minus, lv_obj_t** value,
+                                   lv_obj_t** plus);
     void create_row(int index, const ProfileEditorItem& item);
     void create_keyboard();
     void reset_keyboard(const char* name);

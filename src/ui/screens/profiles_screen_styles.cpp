@@ -5,7 +5,6 @@
 #include "landscape_page.h"
 
 namespace profiles_style {
-using landscape_page::kStepperHeightPx;
 using landscape_page::kTouchSizePx;
 using landscape_page::rgb;
 
@@ -37,20 +36,24 @@ constexpr uint8_t kEditingEdgeStop = (kEditingEdgePx * 256 + kRowWidthPx - 1) / 
 static_assert((kEditingEdgeStop * kRowWidthPx) / 256 == kEditingEdgePx, "the red edge is kEditingEdgePx wide");
 static_assert(LV_GRADIENT_MAX_STOPS >= 2, "the editing row's edge needs a two-stop gradient");
 
-// Editor (the rest of the width: 800 - 290 - 2 x 16 = 478 px; a block's value gets 478 - 2 x 12 - 2 x 76 = 302 px).
-// Its Weight and Time blocks are landscape_page steppers.
+// Editor (the rest of the width: 800 - 290 - 2 x 16 = 478 px). Its Weight, Time and
+// Grinder blocks are landscape_page steppers, made lower so that all three fit.
 constexpr int32_t kEditorPadHorPx = 16;
 constexpr int32_t kEditorPadVerPx = 12;
-constexpr int32_t kEditorGapPx = 12;
+constexpr int32_t kEditorGapPx = 10;
 constexpr int32_t kNameRowHeightPx = 52;
 constexpr int32_t kRenameButtonWidthPx = 150;
 constexpr int32_t kEditorButtonHeightPx = 48;  // Rename and Delete
 constexpr int32_t kDeleteButtonWidthPx = 140;
 constexpr int32_t kDeleteBorderPx = 2;
 constexpr int32_t kHintHeightPx = 18;  // "Weight needs a load cell." (Montserrat 16), time-only mode
-// Name row, two blocks, the hint and the footer (the tallest case: time-only mode).
-constexpr int32_t kEditorHeightPx = 2 * kEditorPadVerPx + kNameRowHeightPx + 2 * kStepperHeightPx + kHintHeightPx +
-                                    kEditorButtonHeightPx + 4 * kEditorGapPx;
+constexpr int32_t kLowStepperHeightPx = 78;
+constexpr int32_t kLowStepperPadHorPx = 8;
+constexpr int32_t kLowStepButtonWidthPx = 84;
+constexpr int32_t kLowStepButtonHeightPx = 62;
+// Name row, three blocks, the hint and the footer (the tallest case: time-only mode).
+constexpr int32_t kEditorHeightPx = 2 * kEditorPadVerPx + kNameRowHeightPx + 3 * kLowStepperHeightPx + kHintHeightPx +
+                                    kEditorButtonHeightPx + 5 * kEditorGapPx;
 static_assert(kEditorHeightPx <= kBodyHeightPx, "the editor fits below the top bar");
 
 // Name keyboard
@@ -117,6 +120,16 @@ LANDSCAPE_STYLE(kNameRow, LV_STYLE_CONST_WIDTH(LV_PCT(100)), LV_STYLE_CONST_HEIG
 
 LANDSCAPE_STYLE(kFooter, LV_STYLE_CONST_WIDTH(LV_PCT(100)), LV_STYLE_CONST_HEIGHT(LV_SIZE_CONTENT),
                 LANDSCAPE_FLEX_ROW(LV_FLEX_ALIGN_SPACE_BETWEEN));
+
+// ---- Editor values ----------------------------------------------------------
+
+LANDSCAPE_STYLE(kLowStepper, LV_STYLE_CONST_HEIGHT(UI_PX(kLowStepperHeightPx)),
+                LV_STYLE_CONST_PAD_LEFT(UI_PX(kLowStepperPadHorPx)),
+                LV_STYLE_CONST_PAD_RIGHT(UI_PX(kLowStepperPadHorPx)));
+LANDSCAPE_STYLE(kLowStepButton, LV_STYLE_CONST_WIDTH(UI_PX(kLowStepButtonWidthPx)),
+                LV_STYLE_CONST_HEIGHT(UI_PX(kLowStepButtonHeightPx)));
+LANDSCAPE_STYLE(kLowStepperValue, LV_STYLE_CONST_TEXT_FONT(UI_FONT(36)));
+LANDSCAPE_STYLE(kValueNotSet, LV_STYLE_CONST_TEXT_COLOR(rgb(kNoteColor)));
 
 // ---- Buttons ----------------------------------------------------------------
 

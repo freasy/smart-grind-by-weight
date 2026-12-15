@@ -41,6 +41,7 @@ public:
 
     // Left column
     void show_profile(const char* name, const char* target_text);
+    void show_grinder_setting(uint8_t setting);  // "Grinder 30" under the target; 0 (not set) hides it
     void show_error(const char* message);
     void set_mode(GrindMode mode);
     // Dims the controls that only work on the idle dashboard (mode switch, Settings).
@@ -74,6 +75,7 @@ private:
     lv_obj_t* left_column_ = nullptr;
     lv_obj_t* name_label_ = nullptr;
     lv_obj_t* target_label_ = nullptr;
+    lv_obj_t* grinder_label_ = nullptr;
     lv_obj_t* mode_switch_ = nullptr;
     lv_obj_t* tab_switch_ = nullptr;
     lv_obj_t* profile_list_ = nullptr;

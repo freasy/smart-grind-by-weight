@@ -37,6 +37,7 @@ public:
     static void dispatch_event(const GrindEventData& event_data);
 
 private:
+    bool ask_for_grinder_setting();
     void enter_ready_state();
     void enter_edit_state();
     void enter_grinding_state();

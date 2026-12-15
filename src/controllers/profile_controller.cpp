@@ -11,6 +11,7 @@ static_assert(HW_MAX_PROFILES <= USER_PROFILE_MAX_COUNT, "The board limit cannot
 
 namespace {
 constexpr char kDefaultNamePrefix[] = "PROFILE";
+constexpr char kLastGrinderKey[] = "grinder_last";
 
 bool is_allowed_name_char(char c) {
     return isalnum(static_cast<unsigned char>(c)) || c == ' ';
@@ -20,6 +21,7 @@ bool is_allowed_name_char(char c) {
 void ProfileController::init(Preferences* prefs) {
     preferences = prefs;
     current_grind_mode = GrindMode::WEIGHT;
+    last_grinder = preferences->getUShort(kLastGrinderKey, 0);
     load_profiles();
 }
 
@@ -74,6 +76,9 @@ void ProfileController::sanitize_loaded_list() {
         Profile& profile = list.entries[i];
         profile.weight = clamp_weight(profile.weight);
         profile.time_seconds = clamp_time(profile.time_seconds);
+        if (profile.grinder_setting > USER_GRINDER_SETTING_MAX) {
+            profile.grinder_setting = 0;
+        }
 
         char normalized[USER_PROFILE_NAME_MAX_LENGTH];
         if (normalize_name(profile.name, normalized, sizeof(normalized))) {
@@ -181,6 +186,7 @@ int ProfileController::add_profile(int source_index) {
     make_unique_default_name(created.name, sizeof(created.name));
     created.weight = source.weight;
     created.time_seconds = source.time_seconds;
+    created.grinder_setting = source.grinder_setting;
 
     int new_index = list.count;
     list.count++;
@@ -263,6 +269,46 @@ void ProfileController::set_profile_time(int index, float seconds, bool persist)
 
 float ProfileController::get_profile_time(int index) const {
     return is_index_valid(index) ? list.entries[index].time_seconds : 0.0f;
+}
+
+uint8_t ProfileController::get_grinder_setting(int index) const {
+    return is_index_valid(index) ? list.entries[index].grinder_setting : 0;
+}
+
+void ProfileController::set_grinder_setting(int index, uint8_t setting, bool persist) {
+    if (is_index_valid(index) && setting <= USER_GRINDER_SETTING_MAX) {
+        list.entries[index].grinder_setting = setting;
+        if (persist) {
+            save_profiles();
+        }
+    }
+}
+
+bool ProfileController::is_grinder_change_needed() const {
+    const Profile& profile = list.entries[list.current_index];
+    return last_grinder != 0 && profile.grinder_setting != 0 && profile.id != (last_grinder >> 8) &&
+           profile.grinder_setting != get_last_grinder_setting();
+}
+
+const char* ProfileController::get_last_grinder_profile_name() const {
+    for (uint8_t i = 0; i < list.count; ++i) {
+        if (list.entries[i].id == (last_grinder >> 8)) {
+            return list.entries[i].name;
+        }
+    }
+    return nullptr;
+}
+
+void ProfileController::note_grinder_set() {
+    const Profile& profile = list.entries[list.current_index];
+    const uint16_t grinder = static_cast<uint16_t>((profile.id << 8) | profile.grinder_setting);
+    if (profile.grinder_setting == 0 || grinder == last_grinder) {
+        return;  // nothing to remember, or no need for another NVS write
+    }
+    last_grinder = grinder;
+    if (preferences->putUShort(kLastGrinderKey, last_grinder) != sizeof(last_grinder)) {
+        LOG_BLE("[PROFILES] ERROR: NVS write failed for key '%s'\n", kLastGrinderKey);
+    }
 }
 
 bool ProfileController::is_weight_valid(float weight) const {

@@ -21,6 +21,12 @@ extern const lv_style_t kEditor;       // right column
 extern const lv_style_t kNameRow;      // profile name + Rename
 extern const lv_style_t kFooter;       // note left, Delete right
 
+// ---- Editor values (on top of landscape_page's stepper, lower) ----
+extern const lv_style_t kLowStepper;
+extern const lv_style_t kLowStepButton;    // - and +
+extern const lv_style_t kLowStepperValue;
+extern const lv_style_t kValueNotSet;      // ProfilesScreen's not-set state: "not set" in grey
+
 // ---- Buttons (each on top of landscape_page::kPageButton) ----
 extern const lv_style_t kPrimaryButton;  // "+ Add", the keyboard's OK: red
 extern const lv_style_t kRenameButton;

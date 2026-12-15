@@ -349,6 +349,7 @@ void DashboardUIController::refresh_idle_view(bool force) {
         char text[kProfileValueTextSize];
         format_ready_value(text, sizeof(text), mode, target);
         ui.dashboard_screen.show_profile(profiles.get_current_name(), text);
+        ui.dashboard_screen.show_grinder_setting(profiles.get_grinder_setting(profile));
         ui.dashboard_screen.set_mode(mode);
 
         const int rows = ui.dashboard_screen.get_profile_row_count();

@@ -19,6 +19,7 @@ namespace {
 // States that switch a constant style on (no style list change, no redraw when unchanged).
 constexpr lv_state_t kEditingState = LV_STATE_CHECKED;   // the row being edited
 constexpr lv_state_t kNameErrorState = LV_STATE_USER_1;  // empty name: red border
+constexpr lv_state_t kNotSetState = LV_STATE_USER_1;     // no grinder setting: grey text
 
 // Part | state as a plain selector (or-ing the two enum types is deprecated in C++20).
 constexpr lv_style_selector_t kKeyPressed = static_cast<lv_style_selector_t>(LV_PART_ITEMS) | LV_STATE_PRESSED;
@@ -100,13 +101,15 @@ void ProfilesScreen::create_editor(lv_obj_t* parent) {
     make_single_line(widgets_.editor_name);
     widgets_.rename_button = create_page_button(name_row, LV_SYMBOL_EDIT " Rename", style::kRenameButton);
 
-    lv_obj_t* weight_block = page::create_stepper(editor, "WEIGHT", &widgets_.weight_minus, &widgets_.weight_value,
+    lv_obj_t* weight_block = create_value_stepper(editor, "WEIGHT", &widgets_.weight_minus, &widgets_.weight_value,
                                                   &widgets_.weight_plus);
     if (time_only_) {
         style_as_unavailable_shared(weight_block);  // greyed, - and + no longer react
         create_label(editor, "Weight needs a load cell.", &page::kHint);
     }
-    page::create_stepper(editor, "TIME", &widgets_.time_minus, &widgets_.time_value, &widgets_.time_plus);
+    create_value_stepper(editor, "TIME", &widgets_.time_minus, &widgets_.time_value, &widgets_.time_plus);
+    create_value_stepper(editor, "GRINDER", &widgets_.grinder_minus, &widgets_.grinder_value, &widgets_.grinder_plus);
+    lv_obj_add_style(widgets_.grinder_value, &style::kValueNotSet, kNotSetState);
 
     // Delete, or for the last profile the note why it is missing (show_editor).
     lv_obj_t* footer = create_container(editor, style::kFooter);
@@ -114,6 +117,17 @@ void ProfilesScreen::create_editor(lv_obj_t* parent) {
     widgets_.last_profile_note = create_label(footer, "The last profile cannot be deleted.", &style::kNote);
     lv_obj_set_hidden(widgets_.last_profile_note, true);
     widgets_.delete_button = create_page_button(footer, LV_SYMBOL_TRASH " Delete", style::kDeleteButton);
+}
+
+// The shared stepper, lower, so that three of them fit the editor.
+lv_obj_t* ProfilesScreen::create_value_stepper(lv_obj_t* parent, const char* caption, lv_obj_t** minus,
+                                               lv_obj_t** value, lv_obj_t** plus) {
+    lv_obj_t* stepper = page::create_stepper(parent, caption, minus, value, plus);
+    lv_obj_add_style(stepper, &style::kLowStepper, 0);
+    lv_obj_add_style(*minus, &style::kLowStepButton, 0);
+    lv_obj_add_style(*value, &style::kLowStepperValue, 0);
+    lv_obj_add_style(*plus, &style::kLowStepButton, 0);
+    return stepper;
 }
 
 void ProfilesScreen::show_list(const ProfileEditorItem items[], int count, int editing_index, bool can_add) {
@@ -194,6 +208,7 @@ void ProfilesScreen::show_editor(const ProfileEditorItem& item, bool can_delete)
     }
     set_label_text_if_changed(widgets_.editor_name, item.name ? item.name : "");
     show_values(item.weight, item.time_seconds);
+    show_grinder_setting(item.grinder_setting);
     lv_obj_set_hidden(widgets_.delete_button, !can_delete);
     lv_obj_set_hidden(widgets_.last_profile_note, can_delete);
 }
@@ -201,6 +216,18 @@ void ProfilesScreen::show_editor(const ProfileEditorItem& item, bool can_delete)
 void ProfilesScreen::show_values(float weight, float time_seconds) {
     set_value_label(widgets_.weight_value, GrindMode::WEIGHT, weight);
     set_value_label(widgets_.time_value, GrindMode::TIME, time_seconds);
+}
+
+void ProfilesScreen::show_grinder_setting(uint8_t setting) {
+    if (!is_created()) {
+        return;
+    }
+    char text[kValueTextSize] = "not set";
+    if (setting != 0) {
+        std::snprintf(text, sizeof(text), "%u", setting);
+    }
+    lv_obj_set_state(widgets_.grinder_value, kNotSetState, setting == 0);
+    set_label_text_if_changed(widgets_.grinder_value, text);
 }
 
 void ProfilesScreen::update_targets(int index, float weight, float time_seconds) {
@@ -243,6 +270,8 @@ ProfilesControl ProfilesScreen::control_of(lv_obj_t* target, int* row_index) con
         {widgets_.weight_plus, ProfilesControl::WEIGHT_PLUS},
         {widgets_.time_minus, ProfilesControl::TIME_MINUS},
         {widgets_.time_plus, ProfilesControl::TIME_PLUS},
+        {widgets_.grinder_minus, ProfilesControl::GRINDER_MINUS},
+        {widgets_.grinder_plus, ProfilesControl::GRINDER_PLUS},
         {widgets_.delete_button, ProfilesControl::DELETE},
         {keyboard_.cancel_button, ProfilesControl::KEY_CANCEL},
         {keyboard_.ok_button, ProfilesControl::KEY_OK},

@@ -204,6 +204,10 @@ void GrindingUIController::handle_grind_button() {
             return;
         }
 
+        if (ask_for_grinder_setting()) {
+            return;  // the dialog starts the grind
+        }
+
         if (ui_manager_->grind_controller && ui_manager_->profile_controller) {
             ui_manager_->grind_controller->set_grind_profile_id(ui_manager_->profile_controller->get_current_profile_id());
         }
@@ -230,6 +234,47 @@ void GrindingUIController::handle_grind_button() {
             ui_manager_->grind_controller->return_to_idle();
         }
     }
+}
+
+// Asks the user to turn the grinder when the last grind used another profile with
+// another setting. Returns true while the dialog shows. Only on the dashboard: the
+// portrait screens neither show nor edit the setting.
+bool GrindingUIController::ask_for_grinder_setting() {
+    ProfileController* profiles = ui_manager_->profile_controller;
+    if (!profiles || !ui_manager_->is_dashboard_active()) {
+        return false;
+    }
+    if (!profiles->is_grinder_change_needed()) {
+        profiles->note_grinder_set();
+        return false;
+    }
+
+    const unsigned setting = profiles->get_grinder_setting(profiles->get_current_profile());
+    const unsigned last_setting = profiles->get_last_grinder_setting();
+    const char* last_profile = profiles->get_last_grinder_profile_name();
+    char title[24];
+    std::snprintf(title, sizeof(title), "Set grinder to %u", setting);
+    char message[96];
+    if (last_profile) {
+        std::snprintf(message, sizeof(message), "%s needs %u.\nLast known setting: %u (%s).",
+                      profiles->get_current_name(), setting, last_setting, last_profile);
+    } else {
+        std::snprintf(message, sizeof(message), "%s needs %u.\nLast known setting: %u.",
+                      profiles->get_current_name(), setting, last_setting);
+    }
+
+    ui_manager_->show_confirmation(
+        title, message, "GRIND", lv_color_hex(THEME_COLOR_SUCCESS),
+        [this]() {
+            ui_manager_->profile_controller->note_grinder_set();
+            // Leave the dialog first: it returns to READY by itself only while it
+            // still shows, which would undo the start of the grind.
+            ui_manager_->switch_to_state(UIState::READY);
+            handle_grind_button();
+        },
+        "CANCEL",
+        [this]() { ui_manager_->decline_auto_start(); });
+    return true;
 }
 
 void GrindingUIController::handle_pulse_button() {

@@ -122,18 +122,18 @@ void ProfilesUIController::handle_event(lv_event_t* e) {
 
     int row = -1;
     const ProfilesControl control = screen_.control_of(lv_event_get_target_obj(e), &row);
-    GrindMode mode = GrindMode::WEIGHT;
+    Value value = Value::WEIGHT;
     int direction = 0;
 
     switch (code) {
         case LV_EVENT_SHORT_CLICKED:  // - / +: one step (a hold sends LONG_PRESSED instead)
-            if (step_of(control, &mode, &direction)) {
-                change_target(mode, direction);
+            if (step_of(control, &value, &direction)) {
+                change_value(value, direction);
             }
             break;
         case LV_EVENT_LONG_PRESSED:
-            if (step_of(control, &mode, &direction)) {
-                start_jog(mode, direction);
+            if (step_of(control, &value, &direction)) {
+                start_jog(value, direction);
             }
             break;
         case LV_EVENT_CLICKED:
@@ -192,25 +192,38 @@ void ProfilesUIController::select_profile(int index) {
     screen_.show_editor(make_profile_editor_item(profiles, index), profiles.can_delete_profile());
 }
 
-// ---- Weight and time ----------------------------------------------------------
+// ---- Weight, time and grinder setting ------------------------------------------
 
-bool ProfilesUIController::step_of(ProfilesControl control, GrindMode* mode, int* direction) const {
+bool ProfilesUIController::step_of(ProfilesControl control, Value* value, int* direction) const {
     switch (control) {
         case ProfilesControl::WEIGHT_MINUS:
         case ProfilesControl::WEIGHT_PLUS:
             if (time_only_) {
                 return false;  // greyed: no load cell
             }
-            *mode = GrindMode::WEIGHT;
+            *value = Value::WEIGHT;
             *direction = (control == ProfilesControl::WEIGHT_PLUS) ? 1 : -1;
             return true;
         case ProfilesControl::TIME_MINUS:
         case ProfilesControl::TIME_PLUS:
-            *mode = GrindMode::TIME;
+            *value = Value::TIME;
             *direction = (control == ProfilesControl::TIME_PLUS) ? 1 : -1;
+            return true;
+        case ProfilesControl::GRINDER_MINUS:
+        case ProfilesControl::GRINDER_PLUS:
+            *value = Value::GRINDER;
+            *direction = (control == ProfilesControl::GRINDER_PLUS) ? 1 : -1;
             return true;
         default:
             return false;
+    }
+}
+
+void ProfilesUIController::change_value(Value value, int steps) {
+    if (value == Value::GRINDER) {
+        change_grinder_setting(steps);
+    } else {
+        change_target(value == Value::WEIGHT ? GrindMode::WEIGHT : GrindMode::TIME, steps);
     }
 }
 
@@ -231,12 +244,34 @@ void ProfilesUIController::change_target(GrindMode mode, int steps) {
     schedule_save();
 }
 
-void ProfilesUIController::start_jog(GrindMode mode, int direction) {
+// One click per step, down to "not set". The first + on a profile without a
+// setting starts at USER_GRINDER_SETTING_START instead of counting up from 1.
+void ProfilesUIController::change_grinder_setting(int steps) {
+    ProfileController& profiles = this->profiles();
+    const int current = profiles.get_grinder_setting(editing_index_);
+    int setting = current + steps;
+    if (current == 0 && steps > 0) {
+        setting = USER_GRINDER_SETTING_START;
+    }
+    if (setting < 0) {
+        setting = 0;
+    } else if (setting > USER_GRINDER_SETTING_MAX) {
+        setting = USER_GRINDER_SETTING_MAX;
+    }
+    if (setting == current) {
+        return;  // at a limit
+    }
+    profiles.set_grinder_setting(editing_index_, static_cast<uint8_t>(setting), false);
+    screen_.show_grinder_setting(static_cast<uint8_t>(setting));
+    schedule_save();
+}
+
+void ProfilesUIController::start_jog(Value value, int direction) {
     JogAdjustController* jog = ui_manager_->jog_adjust_controller_.get();
     if (!jog) {
         return;
     }
-    jog_mode_ = mode;
+    jog_value_ = value;
     jog_active_ = true;
     jog->start(direction, on_jog_steps, this);
 }
@@ -254,7 +289,11 @@ void ProfilesUIController::stop_jog() {
 void ProfilesUIController::on_jog_steps(void* context, int signed_steps) {
     auto* controller = static_cast<ProfilesUIController*>(context);
     if (controller && controller->jog_active_) {
-        controller->change_target(controller->jog_mode_, signed_steps);
+        // The jog speeds up by taking more steps at once. For the grinder, one click
+        // each time is fast enough, and the user can still stop on a number.
+        const bool single_steps = controller->jog_value_ == Value::GRINDER;
+        const int direction = signed_steps > 0 ? 1 : -1;
+        controller->change_value(controller->jog_value_, single_steps ? direction : signed_steps);
     }
 }
 

@@ -6,6 +6,7 @@ struct ProfileEditorItem {
     const char* name;
     float weight;
     float time_seconds;
+    uint8_t grinder_setting;  // clicks from zero, 0 = not set (landscape page only)
     bool selected;        // the profile currently active on the ready screen
     bool on_home_screen;  // has a ready-screen tab (false past the board limit)
 };
@@ -16,6 +17,7 @@ inline ProfileEditorItem make_profile_editor_item(const ProfileController& profi
     item.name = profiles.get_profile_name(index);
     item.weight = profiles.get_profile_weight(index);
     item.time_seconds = profiles.get_profile_time(index);
+    item.grinder_setting = profiles.get_grinder_setting(index);
     item.selected = (index == profiles.get_current_profile());
     item.on_home_screen = (index < profiles.get_home_profile_count());
     return item;

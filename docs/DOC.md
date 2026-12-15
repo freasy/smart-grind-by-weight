@@ -475,11 +475,19 @@ The bar at the bottom opens Scale, Calibrate, Tune Pulses, Motor Test, Profiles,
 
 **Profiles on the Guition in landscape:** Settings → **Profiles** opens one page: your profiles on the left, the selected one on the right.
 - Tap a profile on the left to edit it (this does not change which profile the dashboard uses; the active one is shown in blue with a dot).
-- **− / +** change Weight and Time by one step; hold to change them quickly. Changes are saved automatically about a second after your last tap, and when you pick another profile or leave the page.
+- **− / +** change Weight, Time and Grinder by one step; hold to change them quickly. Changes are saved automatically about a second after your last tap, and when you pick another profile or leave the page.
 - **Rename** opens a full-width keyboard (OK top right, Cancel top left; a name cannot be empty).
 - **+ Add** copies the profile you are editing and asks for a name right away (up to 8 profiles).
 - **Delete** asks for confirmation; the last profile cannot be deleted.
 - Without a load cell, Weight is greyed ("Weight needs a load cell.").
+
+**Grinder setting per profile (Guition in landscape):** every profile can remember the setting your grinder needs, in clicks from zero (burrs closed), for example 30 for espresso and 80 for a moka pot. It is a reminder only: the firmware can neither turn nor read the grinder.
+- Set it with **− / +** under **Grinder** on the Profiles page (1 to 240). "not set" means no reminder; the first **+** starts at 30, and **−** below 1 goes back to "not set".
+- SINGLE and DOUBLE start with 30, MOKA 4 with 80, CUSTOM has none. After an update from a firmware without this setting, these values also apply to your existing profiles with these names.
+- The main screen shows it under the target ("Grinder 80").
+- When you start a grind and the last one used another profile with another setting, "Set grinder to 80" comes up first: turn the grinder, then press **GRIND**. **CANCEL** goes back without grinding. With Start on Cup the grind waits for this tap. After **CANCEL**, lift the cup and put it back.
+- Changing the number of the profile you ground last brings no question, so you can dial in without extra taps.
+- An older firmware keeps your profiles but forgets the grinder settings as soon as it saves the list (for example after a rename).
 
 **Scale and calibration on the Guition in landscape:** Settings → **Scale** or **Calibrate** opens one page.
 - Left: the live weight with **TARE** (opening via Scale tares once), and the load-cell health: calibrated yes/no, noise, raw reading, calibration factor.

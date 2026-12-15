@@ -12,7 +12,7 @@ class ProfileController;
 enum class UIState;
 
 // Drives the landscape Profiles page (ProfilesScreen) of the big display: pick
-// a profile on the left, then rename it, change its weight and time with - / +
+// a profile on the left, then rename it, change its weight, time and grinder setting with - / +
 // (a tap is one step, a hold repeats like the EDIT screen), add or delete
 // profiles. A row tap only picks the profile to edit; the dashboard's active
 // profile stays. The page exists only while UIState::PROFILES shows: it is
@@ -54,11 +54,16 @@ private:
     void handle_click(ProfilesControl control, int row);
     void select_profile(int index);
 
-    // - / +: which target and direction a control steps (false: not a step
+    // What a - / + pair changes.
+    enum class Value : uint8_t { WEIGHT, TIME, GRINDER };
+
+    // - / +: which value and direction a control steps (false: not a step
     // control, or Weight without a load cell).
-    bool step_of(ProfilesControl control, GrindMode* mode, int* direction) const;
+    bool step_of(ProfilesControl control, Value* value, int* direction) const;
+    void change_value(Value value, int steps);
     void change_target(GrindMode mode, int steps);
-    void start_jog(GrindMode mode, int direction);
+    void change_grinder_setting(int steps);
+    void start_jog(Value value, int direction);
     void stop_jog();
     static void on_jog_steps(void* context, int signed_steps);
 
@@ -89,10 +94,10 @@ private:
     bool time_only_ = false;      // no load cell: Weight is greyed
     int editing_index_ = 0;       // the profile in the editor (the highlighted row)
     bool upper_case_ = true;      // name keyboard shift
-    GrindMode jog_mode_ = GrindMode::WEIGHT;
+    Value jog_value_ = Value::WEIGHT;
     bool jog_active_ = false;     // this page's hold of - / + drives the shared jog
     lv_timer_t* save_timer_ = nullptr;
-    bool save_pending_ = false;   // a target changed and is not written yet
+    bool save_pending_ = false;   // a value changed and is not written yet
     bool list_changed_ = false;     // names or count changed: the ready tabs are rebuilt on leaving
     bool targets_changed_ = false;  // a target changed: the ready tab values are refreshed on leaving
     // The Delete dialog (CONFIRM) returns to this page: it keeps the edited

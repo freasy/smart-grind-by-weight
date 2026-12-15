@@ -2,6 +2,7 @@
 
 #if HW_DISPLAY_NATIVE_LAYOUT
 #include <cstdint>
+#include <cstdio>
 #include "../ui_metrics.h"
 #include "landscape_page.h"
 
@@ -17,6 +18,10 @@ constexpr int32_t kTabButtonWidthPx = 132;
 constexpr int32_t kProfileRowHeightPx = 56;
 constexpr int32_t kSettingsButtonHeightPx = 70;
 constexpr uint32_t kColumnBorderColor = 0x333333;
+
+// The grinder setting under the target.
+LANDSCAPE_STYLE(kGrinderSetting, LV_STYLE_CONST_TEXT_FONT(UI_FONT(24)),
+                LV_STYLE_CONST_TEXT_COLOR(landscape_page::rgb(THEME_COLOR_SECONDARY)));
 
 const char* kModeOptions[] = {"Weight", "Time"};
 const char* kTabOptions[] = {"Profiles", "Graph"};
@@ -96,6 +101,10 @@ void DashboardScreen::create_left_column() {
     lv_obj_add_flag(target_label_, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(target_label_, handlers_.on_target_long_pressed, LV_EVENT_LONG_PRESSED,
                         handlers_.user_data);
+
+    grinder_label_ = lv_label_create(left_column_);
+    lv_obj_add_style(grinder_label_, &kGrinderSetting, 0);
+    show_grinder_setting(0);
 
     mode_switch_ = create_radio_button_group(left_column_, kModeOptions, 2, LV_FLEX_FLOW_ROW, 0,
                                              UI_PX(kModeButtonWidthPx), UI_PX(kSwitchHeightPx),
@@ -197,6 +206,15 @@ void DashboardScreen::show_profile(const char* name, const char* target_text) {
     set_label_text_if_changed(name_label_, name);
     lv_obj_set_style_text_font(target_label_, UI_FONT(56), 0);
     set_label_text_if_changed(target_label_, target_text);
+}
+
+void DashboardScreen::show_grinder_setting(uint8_t setting) {
+    lv_obj_set_hidden(grinder_label_, setting == 0);
+    if (setting != 0) {
+        char text[16];
+        std::snprintf(text, sizeof(text), "Grinder %u", setting);
+        set_label_text_if_changed(grinder_label_, text);
+    }
 }
 
 void DashboardScreen::show_error(const char* message) {

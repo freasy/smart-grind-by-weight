@@ -565,6 +565,13 @@ void UIManager::refresh_auto_action_settings() {
     auto_actions_.last_auto_return_ms = now;
 }
 
+// CANCEL in the grinder popup: the cup's weight change stays in the trigger window
+// for some seconds and would open the popup again at once.
+void UIManager::decline_auto_start() {
+    auto_actions_.auto_start_declined = true;
+    auto_actions_.last_auto_start_ms = millis();
+}
+
 void UIManager::check_missing_load_cell() {
     if (load_cell_check_done_ || !hardware_manager || !state_machine || !hardware_manager->has_load_cell()) {
         return;
@@ -682,14 +689,16 @@ void UIManager::update_auto_actions() {
                         span_ms <= kExtendedWindow &&
                         delta_g >= USER_AUTO_GRIND_TRIGGER_DELTA_G) {
 
-                        const bool rearm_ready =
-                            (now - auto_actions_.last_auto_start_ms) >= USER_AUTO_GRIND_REARM_DELAY_MS;
+                        const uint32_t rearm_delay_ms =
+                            auto_actions_.auto_start_declined ? kExtendedWindow : USER_AUTO_GRIND_REARM_DELAY_MS;
+                        const bool rearm_ready = (now - auto_actions_.last_auto_start_ms) >= rearm_delay_ms;
 
                         if (rearm_ready) {
                             LOG_BLE("[AUTO ACTION] Trigger confirmed: %.1fg over %lums with settled weight - auto-starting grind\n",
                                     static_cast<double>(delta_g),
                                     static_cast<unsigned long>(span_ms));
                             auto_actions_.last_auto_start_ms = now;
+                            auto_actions_.auto_start_declined = false;
                             grinding_controller_->handle_grind_button();
                         }
                     }

@@ -182,6 +182,7 @@ public:
     // Debug option (DEBUG_ENABLE_GRINDER_BACKGROUND_INDICATOR): motor on/off from the grinder.
     void set_motor_indicator(bool motor_on);
     void refresh_auto_action_settings();
+    void decline_auto_start();
     
 
 private:
@@ -210,6 +211,7 @@ private:
         bool auto_start_enabled = false;
         bool auto_return_enabled = false;
         uint32_t last_auto_start_ms = 0;
+        bool auto_start_declined = false;  // cancelled: the same cup must not trigger again
         uint32_t last_auto_return_ms = 0;
     } auto_actions_;
 

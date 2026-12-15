@@ -26,6 +26,14 @@
 #define USER_CUSTOM_PROFILE_TIME_S 12.0f                                       // Custom profile default grind time
 #define USER_MOKA4_PROFILE_TIME_S 32.0f                                        // Moka pot (4 cups) default grind time
 
+// Grinder setting: clicks from zero (burrs closed), a hint shown to the user; 0 = not set
+#define USER_SINGLE_ESPRESSO_GRINDER_SETTING 30                                // Single espresso default grinder setting
+#define USER_DOUBLE_ESPRESSO_GRINDER_SETTING 30                                // Double espresso default grinder setting
+#define USER_CUSTOM_PROFILE_GRINDER_SETTING 0                                  // Custom profile: not set
+#define USER_MOKA4_PROFILE_GRINDER_SETTING 80                                  // Moka pot (4 cups) default grinder setting
+#define USER_GRINDER_SETTING_START 30                                          // First value when + is tapped on a profile without a setting
+#define USER_GRINDER_SETTING_MAX 240                                           // Highest setting (KINGrinder K6: 4 turns of 60 clicks)
+
 // Weight limits
 #define USER_MIN_TARGET_WEIGHT_G 5.0f                                          // Minimum allowed target weight
 #define USER_MAX_TARGET_WEIGHT_G 1000.0f                                        // Maximum allowed target weight

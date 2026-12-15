@@ -11,6 +11,7 @@ struct Profile {
     char name[USER_PROFILE_NAME_MAX_LENGTH];
     float weight;
     float time_seconds;
+    uint8_t grinder_setting;  // clicks from zero, 0 = not set
 };
 
 // The user's ordered profile list plus the selection and the id allocator.
@@ -32,10 +33,13 @@ struct ProfileList {
 //
 // Blob layout (little endian, packed):
 //   header: u8 version, u8 header_size, u8 entry_size, u8 count
-//   entry : u8 id, char name[11], f32 weight_g, f32 time_s
+//   entry : u8 id, char name[11], f32 weight_g, f32 time_s, u8 grinder_setting
 // Newer firmware may only APPEND fields to the header or to the entries and must
 // keep the meaning of the existing prefix; readers use header_size/entry_size to
 // skip what they do not know. A change that breaks the prefix needs a new key.
+// Entries of older firmware end after time_s: they load with the default of their
+// factory name, or none. Older firmware drops the setting when it
+// saves the list.
 //
 // Devices that still carry the legacy 3-slot layout ("profile", "weight0-2",
 // "time0-2") are migrated on first boot; the legacy keys are left untouched so

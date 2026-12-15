@@ -193,6 +193,11 @@ void GrindingUIController::handle_grind_button() {
                        ui_manager_->state_machine->is_state(UIState::GRIND_TIMEOUT) ? "GRIND_TIMEOUT" :
                        ui_manager_->state_machine->is_state(UIState::PURGE_CONFIRM) ? "PURGE_CONFIRM" : "OTHER");
 
+    if (!ui_manager_->state_machine->is_state(UIState::READY)) {
+        // STOP, or OK at the end: the cup may still stand there and must not start the next grind.
+        ui_manager_->decline_auto_start();
+    }
+
     if (ui_manager_->state_machine->is_state(UIState::PURGE_CONFIRM)) {
         // Cancel grind during purge confirmation
         if (ui_manager_->grind_controller) {

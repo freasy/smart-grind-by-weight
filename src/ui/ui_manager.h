@@ -211,7 +211,7 @@ private:
         bool auto_start_enabled = false;
         bool auto_return_enabled = false;
         uint32_t last_auto_start_ms = 0;
-        bool auto_start_declined = false;  // cancelled: the same cup must not trigger again
+        bool auto_start_declined = false;  // a grind was declined or ended: the same cup must not trigger again
         uint32_t last_auto_return_ms = 0;
     } auto_actions_;
 

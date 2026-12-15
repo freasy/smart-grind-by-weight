@@ -565,8 +565,9 @@ void UIManager::refresh_auto_action_settings() {
     auto_actions_.last_auto_return_ms = now;
 }
 
-// CANCEL in the grinder popup: the cup's weight change stays in the trigger window
-// for some seconds and would open the popup again at once.
+// A grind was declined (CANCEL in the grinder popup) or ended (STOP, OK, Return on Removal):
+// the cup's weight change stays in the trigger window for some seconds and would
+// start the next grind at once.
 void UIManager::decline_auto_start() {
     auto_actions_.auto_start_declined = true;
     auto_actions_.last_auto_start_ms = millis();
@@ -727,6 +728,7 @@ void UIManager::update_auto_actions() {
         if (successful_result && live_weight <= kCompleteExitThresholdG && rearm_ready) {
             LOG_BLE("[AUTO ACTION] Detected near-empty scale - returning to ready screen\n");
             auto_actions_.last_auto_return_ms = now;
+            decline_auto_start();  // a cup with next to nothing in it is still there
             if (grind_controller) {
                 grind_controller->return_to_idle();
             }

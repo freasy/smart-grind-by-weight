@@ -61,13 +61,13 @@ constexpr int32_t kStepCount = ScaleScreen::kStepCount;
 constexpr int32_t kStepDotSizePx = 24;
 constexpr int32_t kStepDotBorderPx = 2;
 constexpr int32_t kStepDotPadTopPx = (kStepDotSizePx - 2 * kStepDotBorderPx - kLineHeight16Px) / 2;  // centres the digit
-constexpr int32_t kStepNameGapPx = 6;
 constexpr int32_t kStepNamesWidthPx = 265;  // "Empty", "Known weight", "Settle", "Done" in Montserrat 16
-constexpr int32_t kStepLineMarginPx = 5;
+constexpr int32_t kStepGapPx = 5;  // between dots, names and lines
 constexpr int32_t kStepLineMinWidthPx = 8;
 constexpr int32_t kStepLineHeightPx = 2;
-static_assert(kStepCount * (kStepDotSizePx + kStepNameGapPx) + kStepNamesWidthPx +
-                      (kStepCount - 1) * (2 * kStepLineMarginPx + kStepLineMinWidthPx) <=
+constexpr int32_t kStepBarGapCount = 2 * kStepCount + (kStepCount - 1) - 1;  // dots, names and lines: one gap less
+static_assert(kStepCount * kStepDotSizePx + kStepNamesWidthPx + (kStepCount - 1) * kStepLineMinWidthPx +
+                      kStepBarGapCount * kStepGapPx <=
                   kPanelInnerWidthPx,
               "the step bar fits the panel with a visible line between the steps");
 
@@ -113,12 +113,13 @@ LANDSCAPE_STYLE(kPanel, LV_STYLE_CONST_FLEX_GROW(1), LV_STYLE_CONST_HEIGHT(LV_PC
 
 LANDSCAPE_STYLE(kFill, LV_STYLE_CONST_WIDTH(0), LV_STYLE_CONST_FLEX_GROW(1));
 
+// A gap instead of margins on the lines: LVGL's flex layout does not subtract the
+// margins of a growing item, so they would push the last step off the panel.
 LANDSCAPE_STYLE(kStepBar, LV_STYLE_CONST_WIDTH(LV_PCT(100)), LV_STYLE_CONST_HEIGHT(UI_PX(kStepDotSizePx)),
-                LANDSCAPE_FLEX_ROW(LV_FLEX_ALIGN_START));
+                LANDSCAPE_FLEX_ROW(LV_FLEX_ALIGN_START), LV_STYLE_CONST_PAD_COLUMN(UI_PX(kStepGapPx)));
 
 LANDSCAPE_STYLE(kStepLine, LV_STYLE_CONST_FLEX_GROW(1), LV_STYLE_CONST_HEIGHT(UI_PX(kStepLineHeightPx)),
-                LANDSCAPE_FILL(kStepLineColor), LV_STYLE_CONST_MARGIN_LEFT(UI_PX(kStepLineMarginPx)),
-                LV_STYLE_CONST_MARGIN_RIGHT(UI_PX(kStepLineMarginPx)));
+                LANDSCAPE_FILL(kStepLineColor));
 
 LANDSCAPE_STYLE(kStepperGap, LV_STYLE_CONST_MARGIN_TOP(UI_PX(kCardGapPx)));
 
@@ -175,8 +176,7 @@ LANDSCAPE_STYLE(kStepDotCurrent, LANDSCAPE_FILL(THEME_COLOR_PRIMARY),
                 LV_STYLE_CONST_BORDER_COLOR(rgb(THEME_COLOR_PRIMARY)),
                 LV_STYLE_CONST_TEXT_COLOR(rgb(THEME_COLOR_TEXT_PRIMARY)));
 
-LANDSCAPE_STYLE(kStepName, LV_STYLE_CONST_MARGIN_LEFT(UI_PX(kStepNameGapPx)),
-                LV_STYLE_CONST_TEXT_COLOR(rgb(kStepIdleColor)));
+LANDSCAPE_STYLE(kStepName, LV_STYLE_CONST_TEXT_COLOR(rgb(kStepIdleColor)));
 LANDSCAPE_STYLE(kStepNameCurrent, LV_STYLE_CONST_TEXT_COLOR(rgb(THEME_COLOR_TEXT_PRIMARY)));
 
 LANDSCAPE_STYLE(kInstruction, LV_STYLE_CONST_WIDTH(LV_PCT(100)), LV_STYLE_CONST_HEIGHT(UI_PX(kInstructionHeightPx)),

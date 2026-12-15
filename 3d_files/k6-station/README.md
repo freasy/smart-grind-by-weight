@@ -20,9 +20,9 @@ The printed parts of the motorised KINGrinder K6 station that this fork's firmwa
 | `08_column-back-cover.stl` | Back cover of the column | 247.5 mm long, with stop lips at the top and the foot, a straight wall and a hidden seat for the inlet flange. Holds the C14 power inlet (fuse and switch) with 2× M4×12 in printed bosses. It has an eight-sided 50 mm opening behind the DRI0042 driver: the driver board closes the enclosure there, so never plug in mains with the board removed. |
 | `12_bean-funnel.stl` | Bean funnel on the K6 rim | **Do not print (v1):** it does not hold on the grinder and prints badly. A replacement is being designed. |
 | `pins/13_dowel-pins_*.stl` | Dowel pins for the body joint | See [Dowel pins](#dowel-pins). |
-| `scale/09_scale-mount.stl` | Scale mount: a tray the station stands in | The station sits 3 mm higher, inside a rim with 0.3 mm of room. The load cell is laid in from above between two posts, and the clamp (09b) holds it down. **Do not print the version published on 2026-12-11:** its closed tunnel blocks the load cell's cable, so the cell does not fit. See [Scale mount](#scale-mount). Prints flat, no supports. |
-| `scale/09b_load-cell-clamp.stl` | Clamp plate for the load cell | Holds the load cell down on the scale mount and carries the scale's 5-pin connector, so the scale can be unplugged. Replaces the 4-pin version published earlier on 2026-12-15. Print 1×, flat, no supports. |
-| `scale/10_scale-cup-holder.stl` | Cup holder on the load cell | **May change:** it is sized for an estimated cup. |
+| `scale/09_scale-mount.stl` | Scale mount: a tray the station stands in | The station sits 8 mm higher, inside a rim with 0.3 mm of room. The load cell is sunk into the 8 mm plate: it is laid in from above between two posts, and the clamp (09b) holds it down. **Print 09, 09b and 10 as a set from this version:** earlier versions do not fit together with these, so do not print them. See [Scale mount](#scale-mount). Prints flat, no supports. |
+| `scale/09b_load-cell-clamp.stl` | Clamp plate for the load cell | A plain plate with 4 screw holes that holds the load cell down on the scale mount. Print 1×, flat, no supports. |
+| `scale/10_scale-cup-holder.stl` | Cup holder on the load cell | Fits the K6 catch cup: 52 mm across and 70 mm tall with its thread (measured). |
 | `scale/11_lv-carrier.stl` | Holder for the HX711 board | |
 | `screen-landscape/02_screen-mount-landscape.stl` | Screen mount | For the Guition JC8048W550 5" display in landscape. Its mounting holes are 129.5 × 75 mm centre to centre (measured). |
 | `screen-landscape/03_screen-bezel-landscape.stl` | Screen bezel | |
@@ -41,27 +41,29 @@ The printed parts of the motorised KINGrinder K6 station that this fork's firmwa
   - the dowel pins (13): deeper size notches;
   - the screen mount (02): wider M3 countersinks (6.8 mm).
 - **Not verified on hardware yet:**
-  - the scale mount, its clamp and the cup holder (09, 09b, 10): not printed yet. The load cell has arrived and is not tested yet, and the cup size is still an estimate.
+  - the scale mount, its clamp and the cup holder (09, 09b, 10): none of them is printed yet. The load cell has arrived and is not tested yet. Where its cable comes out is an estimate: 4.5 mm below the cell's top; down to 12 mm fits.
 
 ## Scale mount
 
+- **Height:** designed for a grinder whose lowest edge is 99 to 100 mm above the table while the station stands directly on the table. Measure yours before you print.
 - **Load cell:** a Mavin NA6 (70 × 15 × 22 mm, 4× M3, 7 mm hole pitch). Lay it between the two posts from above, then screw it down in this order:
   1. 2× M3×12 from below through the mount into the cell. Tighten these first.
   2. 4× M3×16 from above through the clamp plate: 2 into the cell, 2 into the posts.
 - **Check your cell's threads:** the screws from below need M3 threads that go all the way through, like those in the cell used here. The maker's datasheet shows threads open at the top only. With such a cell, leave the 2× M3×12 out.
-- **Connector:** glue the JST PH 5-pin header (B5B-PH-K-S) into the clamp plate, pin row at the rear, and solder the load cell's wires to its pins. Positions from left to right, seen from the front of the station:
+- **Cable:** run the load cell's cable uncut to the HX711 board in the column; a connector would interrupt its shield. Tie it to the left post of the scale mount, so that a pull does not reach the cell.
 
-  | Position | Signal (HX711 board) | Load cell wire |
-  |---|---|---|
-  | 1 (left) | E+ | red |
-  | 2 | E− | black |
-  | 3 | A− | white |
-  | 4 | A+ | green |
-  | 5 (right) | GND, shield | yellow |
+  | Load cell wire | HX711 board |
+  |---|---|
+  | red | E+ |
+  | black | E− |
+  | white | A− |
+  | green | A+ |
+  | yellow (shield) | GND |
 
   - Red, black, white and green are from the Mavin NA6 datasheet. The yellow shield wire is not in it; the cell used here has one.
   - **Check the yellow wire first:** it must have no contact to the other four. If it has, it is not a shield: do not connect it to GND.
   - Connect the shield to GND at the HX711 board only.
+  - **Do not shorten the cable:** about 130 of its 300 mm are used. The rest lets you lift the station off and set it down behind the mount. Stow it loosely in the column, so that it can slide out.
 
 ## Dowel pins
 
@@ -79,11 +81,6 @@ The printed parts of the motorised KINGrinder K6 station that this fork's firmwa
   - 4× M3×16: from above through the load cell clamp, 2 into the cell and 2 into the posts;
   - 2× M3×10 countersunk: through the cup holder into the load cell.
   - **Countersinks:** every M3 countersink is 6.8 mm across, so ISO 7046, DIN 7991 and ISO 10642 flat heads sit flush.
-- **Scale connector (JST PH, 5-pin):**
-  - 1× header B5B-PH-K-S;
-  - 1× housing PHR-5;
-  - 5× crimp contacts: SPH-004T-P0.5S for AWG 32–28 wire, or SPH-002T-P0.5S for AWG 30–24;
-  - 5-core cable from the connector to the HX711 board.
 - **Electronics:** the parts in the [main README's station hardware table](../../README.md#station-hardware), plus a C14 power inlet with fuse and switch.
 
 ## Licence and credits

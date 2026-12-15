@@ -276,6 +276,21 @@ Wiring (PWM → B7, IN1 → B9, IN2 → B5, COM → GND), the command list and t
 
 ---
 
+## ⚖️ Load Cell Test (STM32G431)
+
+`bench/stm32g431-loadcell-test/` is a separate PlatformIO project for the same STM32G431 board, with an HX711 and the station's load cell. From a USB serial console it tares, calibrates, compares known weights and measures the noise against the grinder's settling limit (0.010 g), to find out whether a load cell is good enough before it goes into the station. It uses board support files of the motor test jig; either firmware can be flashed over the other without pressing a button.
+
+```bash
+cd bench/stm32g431-loadcell-test
+pio run -t upload
+pio device monitor       # console: status, tare, cal <g>, live, check <g>, noise, ...
+pio test -e native       # host tests
+```
+
+Wiring (HX711 DT → B11, SCK → B10, VCC → 3V3, GND → G), the test sequence and how to read the results are in [its README](../bench/stm32g431-loadcell-test/README.md).
+
+---
+
 ## 🚀 Building & Flashing
 
 ### Development Platform

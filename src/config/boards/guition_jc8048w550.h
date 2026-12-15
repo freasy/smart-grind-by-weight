@@ -98,11 +98,12 @@
 //------------------------------------------------------------------------------
 // LOAD CELL AND MOTOR (see docs/DEVELOPMENT.md)
 //------------------------------------------------------------------------------
-// GPIO17/18 are on header P4. GPIO18 is the Waveshare motor relay pin, so it is
-// only ever an input here: a Guition image flashed onto the grinder by mistake
-// cannot switch the motor on.
-#define HW_LOADCELL_SCK_PIN 17                                                 // HX711 serial clock (header P4)
-#define HW_LOADCELL_DOUT_PIN 18                                                // HX711 data output (header P4; external pull-up; the audio amp's LRCLK input, not the GT911 INT)
+// GPIO17/18 are on header P3 and on header P4; on the K6 station the HX711 is
+// soldered to P3. GPIO18 is the Waveshare motor relay pin, so it is only ever an
+// input here: a Guition image flashed onto the grinder by mistake cannot switch
+// the motor on.
+#define HW_LOADCELL_SCK_PIN 17                                                 // HX711 serial clock (header P3 or P4)
+#define HW_LOADCELL_DOUT_PIN 18                                                // HX711 data output (header P3 or P4; external pull-up; the audio amp's LRCLK input, not the GT911 INT)
 
 // K6 station motor: Aslong PG42-775 (~14 A at start) on a DFRobot DRI0042 H-bridge,
 // 6.5 A supply. The three signals use the micro-SD slot (breakout adapter). Measured

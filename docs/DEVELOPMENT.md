@@ -203,7 +203,8 @@ python3 tools/grinder.py info --device GrindByWeight-5in
 | Backlight | GPIO2, LEDC PWM 200 Hz, linear; after a brownout reset held at 100 % (steady, no PWM) for that session |
 | GT911 touch (I2C0) | SDA 19, SCL 20, RST 38, address 0x5D (0x14 also probed) |
 | UART0 / CH340 (header P5) | TX 43, RX 44 |
-| Header P4 | GND, 3V3, GPIO17, GPIO18 |
+| Header P3 (printed UART1 / USB) | GPIO17, GPIO18, GPIO19, GPIO20; no 3V3 or GND. 19 and 20 are the touch I2C bus: connect nothing else there |
+| Header P4 | GND, 3V3, GPIO17, GPIO18 (the same two pins as on P3) |
 | SD card slot | CS 10, MOSI/CMD 11, SCK 12, MISO/DAT0 13 |
 
 **Backlight and weak 5 V supplies:** below 100 % the backlight driver is switched at 200 Hz, and every switch-on draws a current spike. On a weak 5 V supply (the DRI0042's 5VO, an LM2575 rated 500 mA) those spikes brown the chip out; a saved dimmed brightness then reset it again at every boot. `DisplayManager::init()` reads `esp_reset_reason()`: after `ESP_RST_BROWNOUT` the backlight stays fully on (steady high, no switching) for that session, also for the 5-min dim, the screensaver and slider previews; the saved values still change and apply again at the next normal start. The real fix is a 5 V supply of at least 1 A for the Guition.
@@ -212,17 +213,17 @@ python3 tools/grinder.py info --device GrindByWeight-5in
 
 | Signal | GPIO | Where |
 |---|---|---|
-| HX711 SCK | 17 | Header P4 |
-| HX711 DOUT | 18 | Header P4 (input with pull-down) |
+| HX711 SCK | 17 | Header P3 or P4; on the K6 station soldered to P3 |
+| HX711 DOUT | 18 | Header P3 or P4; on the K6 station soldered to P3 (input with pull-down) |
 | Motor PWM (DFRobot DRI0042) | 12 | SD slot CLK (microSD contact 5); wires soldered to the socket contacts, or a micro-SD breakout adapter |
 | Motor IN1 | 11 | SD slot CMD (contact 3) |
 | Motor IN2 | 13 | SD slot DAT0 (contact 7) |
 
-On the K6 station both are wired and confirmed (2026-12-03): the HX711 on header P4 (SCK 17, DOUT 18, 3V3, GND) answers, and the three motor lines were checked by pulse count per line with the wiring check below. Only GPIO17 and GPIO18 are free on a header, so the motor signals come from the SD slot (GPIO19/20 on the UART1 header are the touch I2C bus). Pulls measured at boot (internal pulls off): **GPIO10, 11, 13 and 18 have external pull-ups, GPIO12 and 17 none.** The motor PWM is therefore on GPIO12: the DRI0042 pulls its PWM input low, so the motor cannot run while the board boots, resets or is flashed; IN1/IN2 sit high/high (driver idle) until the firmware sets them low (brake). Before wiring anything:
+On the K6 station both are wired and confirmed (2026-12-03): the HX711 (SCK 17, DOUT 18, 3.3 V supply, GND) answers, and the three motor lines were checked by pulse count per line with the wiring check below. Only GPIO17 and GPIO18 are free on a header, so the motor signals come from the SD slot (GPIO19/20 on header P3 are the touch I2C bus). Pulls measured at boot (internal pulls off): **GPIO10, 11, 13 and 18 have external pull-ups, GPIO12 and 17 none.** The motor PWM is therefore on GPIO12: the DRI0042 pulls its PWM input low, so the motor cannot run while the board boots, resets or is flashed; IN1/IN2 sit high/high (driver idle) until the firmware sets them low (brake). Before wiring anything:
 - The vendor's IO table labels the SD lines IO11 `TF(MISO)` and IO13 `TF(MOSI)`. Measured on the board it is the other way round (GPIO11 = CMD/MOSI, GPIO13 = DAT0/MISO), which is also what the ESP32-S3 names in the same table say (SPID, SPIQ).
-- GPIO18 is not the GT911 INT line. The vendor's IO table lists IO18 as I2S LRCLK, IO17 as I2S DIN and IO0 as I2S BCLK (inputs of the on-board audio amp) and gives the touch controller no INT pin. The external pull-up on GPIO18 does not disturb the HX711's push-pull DOUT.
+- GPIO18 is not the GT911 INT line. The vendor's IO table lists IO18 as I2S LRCLK, IO17 as I2S DIN and IO0 as I2S BCLK (inputs of the on-board audio amp) and gives the touch controller no INT pin. The external pull-up on GPIO18 does not disturb the HX711's push-pull DOUT. Touching the screen does not disturb the HX711 either (bench, build 48: 11.0 to 11.5 readings per second, steady while the screen is touched).
 - GPIO17/18 also reach the on-board audio amp inputs (harmless without a speaker); using GPIO10 rules out the SD card.
-- Power the HX711 from the P4 3V3 pin. The motor signals are 3.3 V logic; the DRI0042 accepts 3.3 V (high ≥ 2.0 V). Wire IN2 even though it stays low (forward only), so reverse stays possible later.
+- Power the HX711 with 3.3 V, not 5 V. P4 has a 3V3 and a GND pin, P3 has neither. The motor signals are 3.3 V logic; the DRI0042 accepts 3.3 V (high ≥ 2.0 V). Wire IN2 even though it stays low (forward only), so reverse stays possible later.
 - The DRI0042's MOSFET body diodes carry the motor's turn-off current, so no extra flyback diode is needed (inferred; DFRobot does not say).
 - GPIO18 is the **motor relay pin on the Waveshare**. It is only an input in the Guition build, so a Guition image uploaded to the grinder by mistake cannot switch the motor on.
 

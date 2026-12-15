@@ -6,7 +6,7 @@ The printed parts of the motorised KINGrinder K6 station that this fork's firmwa
 
 > **⚠️ Work in progress:**
 > - The design is not final: parts may still change (the bean funnel is being redesigned), and there are no assembly instructions yet.
-> - The scale parts are untested, because the load cell is still in the mail.
+> - The scale parts are untested: the load cell has arrived and is not tested yet.
 
 ## Parts
 
@@ -20,7 +20,8 @@ The printed parts of the motorised KINGrinder K6 station that this fork's firmwa
 | `08_column-back-cover.stl` | Back cover of the column | 247.5 mm long, with stop lips at the top and the foot, a straight wall and a hidden seat for the inlet flange. Holds the C14 power inlet (fuse and switch) with 2× M4×12 in printed bosses. It has an eight-sided 50 mm opening behind the DRI0042 driver: the driver board closes the enclosure there, so never plug in mains with the board removed. |
 | `12_bean-funnel.stl` | Bean funnel on the K6 rim | **Do not print (v1):** it does not hold on the grinder and prints badly. A replacement is being designed. |
 | `pins/13_dowel-pins_*.stl` | Dowel pins for the body joint | See [Dowel pins](#dowel-pins). |
-| `scale/09_scale-mount.stl` | Scale mount: a tray the station stands in | The station sits 3 mm higher, inside a rim with 0.3 mm of room. The mount carries the load cell, the cup holder (10) and the scale's connector, so the scale can be unplugged. See [Scale mount](#scale-mount). Prints flat, no supports. |
+| `scale/09_scale-mount.stl` | Scale mount: a tray the station stands in | The station sits 3 mm higher, inside a rim with 0.3 mm of room. The load cell is laid in from above between two posts, and the clamp (09b) holds it down. **Do not print the version published on 2026-12-11:** its closed tunnel blocks the load cell's cable, so the cell does not fit. See [Scale mount](#scale-mount). Prints flat, no supports. |
+| `scale/09b_load-cell-clamp.stl` | Clamp plate for the load cell | Holds the load cell down on the scale mount and carries the scale's connector, so the scale can be unplugged. Print 1×, flat, no supports. |
 | `scale/10_scale-cup-holder.stl` | Cup holder on the load cell | **May change:** it is sized for an estimated cup. |
 | `scale/11_lv-carrier.stl` | Holder for the HX711 board | |
 | `screen-landscape/02_screen-mount-landscape.stl` | Screen mount | For the Guition JC8048W550 5" display in landscape. Its mounting holes are 129.5 × 75 mm centre to centre (measured). |
@@ -38,14 +39,17 @@ The printed parts of the motorised KINGrinder K6 station that this fork's firmwa
   - the back cover (08): the previous version was printed and fitted. New since then: the stop lips, the straight wall and the seat for the inlet flange. The driver cradle is unchanged.
   - the cable duct lid (05, 06): now screwed on;
   - the dowel pins (13): deeper size notches;
-  - the screen mount (02) and the cup holder (10): wider M3 countersinks (6.8 mm).
+  - the screen mount (02): wider M3 countersinks (6.8 mm).
 - **Not verified on hardware yet:**
-  - the scale mount and cup holder (09, 10): drawn from the load cell's drawing and an estimated cup size. The mount is new and not printed yet, and the load cell has not arrived.
+  - the scale mount, its clamp and the cup holder (09, 09b, 10): not printed yet. The load cell has arrived and is not tested yet, and the cup size is still an estimate.
 
 ## Scale mount
 
-- **Load cell:** a Mavin NA6 (70 × 15 × 22 mm, 4× M3, 7 mm hole pitch). It is screwed to the mount from below only, with 2× M3.
-- **Connector:** glue a JST PH 4-pin header (B4B-PH-K-S) into the pocket on the tunnel behind the cup, and solder the load cell's wires to its pins. The cable from the HX711 board plugs in from above.
+- **Load cell:** a Mavin NA6 (70 × 15 × 22 mm, 4× M3, 7 mm hole pitch). Lay it between the two posts from above, then screw it down in this order:
+  1. 2× M3×12 from below through the mount into the cell. Tighten these first.
+  2. 4× M3×16 from above through the clamp plate: 2 into the cell, 2 into the posts.
+- **Check your cell's threads:** the screws from below need M3 threads that go all the way through, like those in the cell used here. The maker's datasheet shows threads open at the top only. With such a cell, leave the 2× M3×12 out.
+- **Connector:** glue the JST PH 4-pin header (B4B-PH-K-S) into the clamp plate and solder the load cell's wires to its pins. Pin order, front to rear: E+ red, E− black, A− white, A+ green (wire colours from the Mavin NA6 datasheet).
 
 ## Dowel pins
 
@@ -59,7 +63,9 @@ The printed parts of the motorised KINGrinder K6 station that this fork's firmwa
   - 6× M4×12: 4 for the motor, 2 for the power inlet;
   - 4× M3×25: the back cover's side screws, which also hold the body halves;
   - 2× self-tapping screws, about 3 × 8 mm (6.5–9.5 mm long fit): the cable duct lid;
-  - 4× M3 for the load cell: 2 from below through the scale mount, 2 countersunk through the cup holder.
+  - 2× M3×12: from below through the scale mount into the load cell (only for a cell with through threads, see [Scale mount](#scale-mount));
+  - 4× M3×16: from above through the load cell clamp, 2 into the cell and 2 into the posts;
+  - 2× M3×10 countersunk: through the cup holder into the load cell.
   - **Countersinks:** every M3 countersink is 6.8 mm across, so ISO 7046, DIN 7991 and ISO 10642 flat heads sit flush.
 - **Scale connector (JST PH, 4-pin):**
   - 1× header B4B-PH-K-S;

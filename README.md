@@ -1,7 +1,7 @@
 # Smart Grind-by-Weight
 
 > **⚠️ Work in progress (K6 station fork)**
-> - **Load cell not tested yet:** the station's load cell is still in the mail. Grinding by weight and calibration are untested on the real K6 station so far; grinding by time works.
+> - **Load cell not tested yet:** the station's load cell has arrived. Grinding by weight and calibration are untested on the real K6 station so far; grinding by time works.
 > - **Station design in progress:** printed parts may still change (the bean funnel is being redesigned), and there are no assembly instructions yet.
 
 **Turn any grinder into a precision smart grind-by-weight system**

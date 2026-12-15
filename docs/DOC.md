@@ -325,7 +325,7 @@ Access **Menu → Grind Settings** to configure:
 - **Load Cell → Installed**: Turn off for a grinder built without a load cell (see below). Changing it asks to restart the grinder.
 - **Swipe Gestures**: Enable/disable vertical swipe gestures for mode switching (default: disabled)
 - **Time Mode**: Directly toggle between Weight and Time modes regardless of swipe setting
-- **Start on Cup**: Start the active profile automatically when the scale gains ≈50 g within ~2 s (after a short post-boot warmup). After **STOP**, **OK** or **CANCEL** the cup that is still on the scale does not start another grind; the next cup can start one after about 6 seconds
+- **Start on Cup**: Start the active profile automatically when the scale gains ≈50 g within ~2 s (after a short post-boot warmup). After **STOP**, **OK** or **CANCEL** the cup that is still on the scale does not start another grind; the next cup can start one after about 6 seconds. The same holds when you come back to the main screen, for example from Settings or Profiles: a cup you put on meanwhile starts nothing. Lift it and put it back, or press the start button
 - **Return on Removal**: Leave the completion screen as soon as that cup weight drops back off the scale
 - **Purging** *(Advanced)*: Control how the grinder saturates itself before weight-mode grinding
   - **Prime mode**: Keeps the coffee used to saturate the grinder, continues immediately

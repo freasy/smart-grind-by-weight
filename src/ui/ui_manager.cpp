@@ -250,6 +250,14 @@ void UIManager::switch_to_state(UIState new_state) {
         calibration_flow_->cancel();
     }
 
+    // Back on the main screen, from a grind, a page or a dialog: only a cup put on from now
+    // on may start a grind. The weight change of one that is already there stays in the
+    // trigger window for some seconds, so Start on Cup waits until it has left the window.
+    if (new_state == UIState::READY && previous_state != UIState::READY) {
+        auto_actions_.wait_for_whole_window = true;
+        auto_actions_.last_auto_start_ms = millis();
+    }
+
     // Hide all screens before showing the requested one
     ready_screen.hide();
     edit_screen.hide();
@@ -570,14 +578,6 @@ void UIManager::refresh_auto_action_settings() {
     auto_actions_.last_auto_return_ms = now;
 }
 
-// A grind was declined (CANCEL in the grinder popup) or ended (STOP, OK, Return on Removal):
-// the cup's weight change stays in the trigger window for some seconds and would
-// start the next grind at once.
-void UIManager::decline_auto_start() {
-    auto_actions_.auto_start_declined = true;
-    auto_actions_.last_auto_start_ms = millis();
-}
-
 void UIManager::check_missing_load_cell() {
     if (load_cell_check_done_ || !hardware_manager || !state_machine || !hardware_manager->has_load_cell()) {
         return;
@@ -696,7 +696,7 @@ void UIManager::update_auto_actions() {
                         delta_g >= USER_AUTO_GRIND_TRIGGER_DELTA_G) {
 
                         const uint32_t rearm_delay_ms =
-                            auto_actions_.auto_start_declined ? kExtendedWindow : USER_AUTO_GRIND_REARM_DELAY_MS;
+                            auto_actions_.wait_for_whole_window ? kExtendedWindow : USER_AUTO_GRIND_REARM_DELAY_MS;
                         const bool rearm_ready = (now - auto_actions_.last_auto_start_ms) >= rearm_delay_ms;
 
                         if (rearm_ready) {
@@ -704,7 +704,7 @@ void UIManager::update_auto_actions() {
                                     static_cast<double>(delta_g),
                                     static_cast<unsigned long>(span_ms));
                             auto_actions_.last_auto_start_ms = now;
-                            auto_actions_.auto_start_declined = false;
+                            auto_actions_.wait_for_whole_window = false;
                             grinding_controller_->handle_grind_button();
                         }
                     }
@@ -733,7 +733,6 @@ void UIManager::update_auto_actions() {
         if (successful_result && live_weight <= kCompleteExitThresholdG && rearm_ready) {
             LOG_BLE("[AUTO ACTION] Detected near-empty scale - returning to ready screen\n");
             auto_actions_.last_auto_return_ms = now;
-            decline_auto_start();  // a cup with next to nothing in it is still there
             if (grind_controller) {
                 grind_controller->return_to_idle();
             }

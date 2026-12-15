@@ -21,7 +21,7 @@ The printed parts of the motorised KINGrinder K6 station that this fork's firmwa
 | `12_bean-funnel.stl` | Bean funnel on the K6 rim | **Do not print (v1):** it does not hold on the grinder and prints badly. A replacement is being designed. |
 | `pins/13_dowel-pins_*.stl` | Dowel pins for the body joint | See [Dowel pins](#dowel-pins). |
 | `scale/09_scale-mount.stl` | Scale mount: a tray the station stands in | The station sits 3 mm higher, inside a rim with 0.3 mm of room. The load cell is laid in from above between two posts, and the clamp (09b) holds it down. **Do not print the version published on 2026-12-11:** its closed tunnel blocks the load cell's cable, so the cell does not fit. See [Scale mount](#scale-mount). Prints flat, no supports. |
-| `scale/09b_load-cell-clamp.stl` | Clamp plate for the load cell | Holds the load cell down on the scale mount and carries the scale's connector, so the scale can be unplugged. Print 1×, flat, no supports. |
+| `scale/09b_load-cell-clamp.stl` | Clamp plate for the load cell | Holds the load cell down on the scale mount and carries the scale's 5-pin connector, so the scale can be unplugged. Replaces the 4-pin version published earlier on 2026-12-15. Print 1×, flat, no supports. |
 | `scale/10_scale-cup-holder.stl` | Cup holder on the load cell | **May change:** it is sized for an estimated cup. |
 | `scale/11_lv-carrier.stl` | Holder for the HX711 board | |
 | `screen-landscape/02_screen-mount-landscape.stl` | Screen mount | For the Guition JC8048W550 5" display in landscape. Its mounting holes are 129.5 × 75 mm centre to centre (measured). |
@@ -49,7 +49,19 @@ The printed parts of the motorised KINGrinder K6 station that this fork's firmwa
   1. 2× M3×12 from below through the mount into the cell. Tighten these first.
   2. 4× M3×16 from above through the clamp plate: 2 into the cell, 2 into the posts.
 - **Check your cell's threads:** the screws from below need M3 threads that go all the way through, like those in the cell used here. The maker's datasheet shows threads open at the top only. With such a cell, leave the 2× M3×12 out.
-- **Connector:** glue the JST PH 4-pin header (B4B-PH-K-S) into the clamp plate and solder the load cell's wires to its pins. Pin order, front to rear: E+ red, E− black, A− white, A+ green (wire colours from the Mavin NA6 datasheet).
+- **Connector:** glue the JST PH 5-pin header (B5B-PH-K-S) into the clamp plate, pin row at the rear, and solder the load cell's wires to its pins. Positions from left to right, seen from the front of the station:
+
+  | Position | Signal (HX711 board) | Load cell wire |
+  |---|---|---|
+  | 1 (left) | E+ | red |
+  | 2 | E− | black |
+  | 3 | A− | white |
+  | 4 | A+ | green |
+  | 5 (right) | GND, shield | yellow |
+
+  - Red, black, white and green are from the Mavin NA6 datasheet. The yellow shield wire is not in it; the cell used here has one.
+  - **Check the yellow wire first:** it must have no contact to the other four. If it has, it is not a shield: do not connect it to GND.
+  - Connect the shield to GND at the HX711 board only.
 
 ## Dowel pins
 
@@ -67,10 +79,11 @@ The printed parts of the motorised KINGrinder K6 station that this fork's firmwa
   - 4× M3×16: from above through the load cell clamp, 2 into the cell and 2 into the posts;
   - 2× M3×10 countersunk: through the cup holder into the load cell.
   - **Countersinks:** every M3 countersink is 6.8 mm across, so ISO 7046, DIN 7991 and ISO 10642 flat heads sit flush.
-- **Scale connector (JST PH, 4-pin):**
-  - 1× header B4B-PH-K-S;
-  - 1× housing PHR-4;
-  - 4× crimp contacts: SPH-004T-P0.5S for AWG 32–28 wire, or SPH-002T-P0.5S for AWG 30–24.
+- **Scale connector (JST PH, 5-pin):**
+  - 1× header B5B-PH-K-S;
+  - 1× housing PHR-5;
+  - 5× crimp contacts: SPH-004T-P0.5S for AWG 32–28 wire, or SPH-002T-P0.5S for AWG 30–24;
+  - 5-core cable from the connector to the HX711 board.
 - **Electronics:** the parts in the [main README's station hardware table](../../README.md#station-hardware), plus a C14 power inlet with fuse and switch.
 
 ## Licence and credits

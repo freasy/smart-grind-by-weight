@@ -5,6 +5,7 @@
 #if HW_DISPLAY_NATIVE_LAYOUT
 #include <cstdint>
 #include <limits>
+#include "../screens/number_pad.h"
 #include "../screens/scale_screen.h"
 #include "calibration_flow.h"
 
@@ -71,6 +72,7 @@ private:
     // - / + change the known weight, in step WEIGHT only.
     bool known_weight_editable() const;
     void adjust_known_weight(int signed_steps);
+    void open_number_pad();
     void start_jog(int direction);
     void stop_jog();
     static void on_jog_steps(void* context, int signed_steps);
@@ -90,6 +92,7 @@ private:
 
     UIManager* ui_manager_;
     ScaleScreen screen_;
+    NumberPad number_pad_;
     bool boot_entrance_ = false;  // opened by an uncalibrated boot: leaves to the dashboard
     bool leave_pending_ = false;  // run_leave is queued
     bool jog_active_ = false;     // this page's hold of - / + drives the shared jog

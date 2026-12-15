@@ -80,6 +80,15 @@ void CalibrationFlow::adjust_weight(int signed_steps) {
         weight_g = profiles->clamp_weight(weight_g + step_g);
     }
 
+    set_known_weight(weight_g);
+}
+
+void CalibrationFlow::set_known_weight(float weight_g) {
+    ProfileController* profiles = ui_manager_->get_profile_controller();
+    if (!running_ || !profiles) {
+        return;
+    }
+    weight_g = profiles->clamp_weight(weight_g);
     if (weight_g != known_weight_g_) {
         known_weight_g_ = weight_g;
         mark_changed();

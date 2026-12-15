@@ -2,6 +2,7 @@
 
 #if HW_DISPLAY_NATIVE_LAYOUT
 #include <Arduino.h>
+#include <cstdio>
 #include "../../system/heap_log.h"
 #include "../components/ui_operations.h"
 #include "../ui_manager.h"
@@ -113,6 +114,7 @@ void ScaleUIController::close_page() {
     if (flow.running()) {
         flow.cancel();  // UIManager::switch_to_state has usually done so already
     }
+    number_pad_.close();
     screen_.destroy();
     log_internal_heap("scale page closed");
 }
@@ -219,6 +221,13 @@ void ScaleUIController::handle_event(lv_event_t* e) {
     if (leave_pending_) {
         return;  // leaving on the next cycle
     }
+    if (number_pad_.is_open()) {
+        if (number_pad_.handle_event(e) == NumberPad::Result::OK && known_weight_editable()) {
+            flow().set_known_weight(number_pad_.value());
+            draw_calibration();
+        }
+        return;
+    }
 
     const ScaleControl control = screen_.control_of(lv_event_get_target_obj(e));
     switch (code) {
@@ -259,6 +268,9 @@ void ScaleUIController::handle_click(ScaleControl control) {
             break;
         case ScaleControl::CANCEL:
             cancel_calibration();
+            break;
+        case ScaleControl::KNOWN_WEIGHT:
+            open_number_pad();
             break;
         default:
             break;  // - / + step on SHORT_CLICKED
@@ -331,6 +343,16 @@ void ScaleUIController::adjust_known_weight(int signed_steps) {
     }
     flow().adjust_weight(signed_steps);
     draw_calibration();
+}
+
+void ScaleUIController::open_number_pad() {
+    if (!known_weight_editable()) {
+        return;
+    }
+    char limits_text[32];
+    std::snprintf(limits_text, sizeof(limits_text), "%g to %g g", USER_MIN_TARGET_WEIGHT_G, USER_MAX_TARGET_WEIGHT_G);
+    number_pad_.open(screen_.root(), "Known weight", "Calibration", limits_text, flow().known_weight(),
+                     {USER_MIN_TARGET_WEIGHT_G, USER_MAX_TARGET_WEIGHT_G, true});
 }
 
 void ScaleUIController::start_jog(int direction) {

@@ -431,6 +431,11 @@ void UIManager::open_scale_page(ScaleEntrance entrance) {
     switch_to_state(UIState::SCALE);
 }
 
+void UIManager::open_profiles_page(bool from_dashboard) {
+    profiles_from_dashboard_ = from_dashboard;
+    switch_to_state(UIState::PROFILES);
+}
+
 void UIManager::on_calibration_flow_changed() {
     if (state_machine->is_state(UIState::CALIBRATION) && calibration_controller_) {
         calibration_controller_->update();

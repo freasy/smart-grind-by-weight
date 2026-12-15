@@ -5,6 +5,7 @@
 #if HW_DISPLAY_NATIVE_LAYOUT
 #include <cstdint>
 #include "../../controllers/grind_mode.h"
+#include "../screens/number_pad.h"
 #include "../screens/profiles_screen.h"
 
 class UIManager;
@@ -13,7 +14,8 @@ enum class UIState;
 
 // Drives the landscape Profiles page (ProfilesScreen) of the big display: pick
 // a profile on the left, then rename it, change its weight, time and grinder setting with - / +
-// (a tap is one step, a hold repeats like the EDIT screen), add or delete
+// (a tap is one step, a hold repeats like the EDIT screen) or type them on the
+// number pad (a tap on the number), add or delete
 // profiles. A row tap only picks the profile to edit; the dashboard's active
 // profile stays. The page exists only while UIState::PROFILES shows: it is
 // built from ProfileController on entry and deleted when the state is left.
@@ -29,15 +31,15 @@ public:
 
     // Builds the page on PROFILES and deletes it on every other state.
     void on_state_changed(UIState new_state);
-    // True while the name keyboard is open (the screensaver stays off).
-    bool keyboard_open() const { return screen_.is_keyboard_open(); }
+    // True while the name keyboard or the number pad is open (the screensaver stays off).
+    bool keyboard_open() const { return screen_.is_keyboard_open() || number_pad_.is_open(); }
 
 private:
     // Leaving the page or closing the keyboard deletes the object whose event
     // asked for it, so these run on the next LVGL cycle (run_after_event).
     enum class DeferredAction : uint8_t {
         NONE,
-        BACK,            // to the settings page
+        BACK,            // to the settings page, or to the dashboard when opened there
         CONFIRM_DELETE,  // the Delete dialog (UIState::CONFIRM)
         CLOSE_KEYBOARD,  // Cancel, or OK without a new name
         FINISH_RENAME,   // OK with a new name: close the keyboard, show the name
@@ -63,6 +65,11 @@ private:
     void change_value(Value value, int steps);
     void change_target(GrindMode mode, int steps);
     void change_grinder_setting(int steps);
+    // The new value shows at once; NVS is written by the autosave.
+    void set_target(GrindMode mode, float target);
+    void set_grinder_setting(int setting);
+    void open_number_pad(Value value);
+    void apply_typed_number();
     void start_jog(Value value, int direction);
     void stop_jog();
     static void on_jog_steps(void* context, int signed_steps);
@@ -91,6 +98,8 @@ private:
 
     UIManager* ui_manager_;
     ProfilesScreen screen_;
+    NumberPad number_pad_;
+    Value typed_value_ = Value::WEIGHT;  // what the number pad changes
     bool time_only_ = false;      // no load cell: Weight is greyed
     int editing_index_ = 0;       // the profile in the editor (the highlighted row)
     bool upper_case_ = true;      // name keyboard shift

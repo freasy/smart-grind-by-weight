@@ -310,7 +310,7 @@ Open **Menu → Settings → Profiles** to manage them:
 
 Upgrading from a firmware with the three fixed profiles keeps your SINGLE/DOUBLE/CUSTOM values and adds MOKA 4.
 
-> 💡 **Tip** – the target label always shows the active unit (`g` or `s`). Long-press it on the main screen to edit it in whichever mode you are currently using.
+> 💡 **Tip** – the target label always shows the active unit (`g` or `s`). Long-press it on the main screen to edit it in whichever mode you are currently using. On the Guition in landscape, a long press on the target or the grinder setting opens the Profiles page with all values of the active profile; **‹ Home** goes back.
 
 ### Navigation
 - **Swipe left/right** on the main screen to move between profiles and the MENU tab; the dots at the bottom show where you are
@@ -475,6 +475,7 @@ The bar at the bottom opens Scale, Calibrate, Tune Pulses, Motor Test, Profiles,
 
 **Profiles on the Guition in landscape:** Settings → **Profiles** opens one page: your profiles on the left, the selected one on the right.
 - Tap a profile on the left to edit it (this does not change which profile the dashboard uses; the active one is shown in blue with a dot).
+- **Tap a number** to type it: a number pad opens, the first digit replaces the old number, **OK** takes it. A red frame means that the number is outside the limits shown below it.
 - **− / +** change Weight, Time and Grinder by one step; hold to change them quickly. Changes are saved automatically about a second after your last tap, and when you pick another profile or leave the page.
 - **Rename** opens a full-width keyboard (OK top right, Cancel top left; a name cannot be empty).
 - **+ Add** copies the profile you are editing and asks for a name right away (up to 8 profiles).
@@ -491,7 +492,7 @@ The bar at the bottom opens Scale, Calibrate, Tune Pulses, Motor Test, Profiles,
 
 **Scale and calibration on the Guition in landscape:** Settings → **Scale** or **Calibrate** opens one page.
 - Left: the live weight with **TARE** (opening via Scale tares once), and the load-cell health: calibrated yes/no, noise, raw reading, calibration factor.
-- Right: **Start** runs the calibration in four steps: remove all weight (Tare & next), place a known weight and set its value with − / + (hold for fast; Calibrate unlocks once the scale sees the weight), hands off while the scale settles (Next), done (Finish). **Cancel** stops it in steps 1–3 and keeps the previous calibration. While it runs, TARE is off and the screensaver stays away.
+- Right: **Start** runs the calibration in four steps: remove all weight (Tare & next), place a known weight and set its value with − / + (hold for fast) or by tapping the number and typing it (Calibrate unlocks once the scale sees the weight), hands off while the scale settles (Next), done (Finish). **Cancel** stops it in steps 1–3 and keeps the previous calibration. While it runs, TARE is off and the screensaver stays away.
 - **Calibrate** opens the page with the first step already running. If the scale is not calibrated at boot, the page opens that way by itself; Finish and ‹ Home then go to the main screen.
 
 ---

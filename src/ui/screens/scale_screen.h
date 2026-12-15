@@ -16,6 +16,7 @@ enum class ScaleControl {
     ACTION,  // the step's action: "Tare & next", "Calibrate", "Next", "Finish"
     MINUS,   // known weight (step 2)
     PLUS,
+    KNOWN_WEIGHT,  // the number between them: opens the number pad
 };
 
 // Landscape Scale page of the big display (800x480): the scale on the left,
@@ -64,6 +65,8 @@ public:
     // Deletes the page. Safe before create() and when called twice.
     void destroy();
     bool is_created() const { return widgets_.root != nullptr; }
+    // Where the number pad opens.
+    lv_obj_t* root() const { return widgets_.root; }
 
     // The control `target` belongs to; NONE for anything else and for greyed controls.
     ScaleControl control_of(lv_obj_t* target) const;

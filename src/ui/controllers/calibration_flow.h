@@ -52,6 +52,8 @@ public:
     // Changes the known weight by signed_steps * USER_FINE_WEIGHT_ADJUSTMENT_G,
     // one step at a time, each clamped by ProfileController::clamp_weight.
     void adjust_weight(int signed_steps);
+    // Sets the known weight (typed), clamped the same way.
+    void set_known_weight(float weight_g);
     // Every UI cycle: live values, weight detection, noise check and the
     // sustained-noise diagnostic reset. Nothing while not running.
     void update();

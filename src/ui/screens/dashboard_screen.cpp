@@ -93,7 +93,7 @@ void DashboardScreen::create_left_column() {
     lv_obj_set_style_text_font(name_label_, UI_FONT(32), 0);
     style_profile_name_label(name_label_);
 
-    // Long press edits the target, as on the ready screen.
+    // A long press on the target or the grinder setting opens the Profiles page.
     target_label_ = lv_label_create(left_column_);
     lv_obj_set_width(target_label_, LV_PCT(100));
     lv_obj_set_style_text_align(target_label_, LV_TEXT_ALIGN_CENTER, 0);
@@ -104,6 +104,9 @@ void DashboardScreen::create_left_column() {
 
     grinder_label_ = lv_label_create(left_column_);
     lv_obj_add_style(grinder_label_, &kGrinderSetting, 0);
+    lv_obj_set_clickable(grinder_label_, true);
+    lv_obj_add_event_cb(grinder_label_, handlers_.on_target_long_pressed, LV_EVENT_LONG_PRESSED,
+                        handlers_.user_data);
     show_grinder_setting(0);
 
     mode_switch_ = create_radio_button_group(left_column_, kModeOptions, 2, LV_FLEX_FLOW_ROW, 0,

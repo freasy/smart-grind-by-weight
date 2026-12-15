@@ -81,6 +81,12 @@ void ProfilesScreen::destroy() {
     editing_index_ = -1;
 }
 
+void ProfilesScreen::set_back_to_home(bool home) {
+    if (is_created()) {
+        page::set_back_to_home(widgets_.back_button, home);
+    }
+}
+
 void ProfilesScreen::create_top_bar(lv_obj_t* parent) {
     lv_obj_t* bar = create_container(parent, page::kTopBar);
     widgets_.back_button = create_page_button(bar, LV_SYMBOL_LEFT " Settings", page::kBackButton);
@@ -126,6 +132,7 @@ lv_obj_t* ProfilesScreen::create_value_stepper(lv_obj_t* parent, const char* cap
     lv_obj_add_style(stepper, &style::kLowStepper, 0);
     lv_obj_add_style(*minus, &style::kLowStepButton, 0);
     lv_obj_add_style(*value, &style::kLowStepperValue, 0);
+    lv_obj_add_style(*value, &page::kTapValue, 0);
     lv_obj_add_style(*plus, &style::kLowStepButton, 0);
     return stepper;
 }
@@ -272,6 +279,9 @@ ProfilesControl ProfilesScreen::control_of(lv_obj_t* target, int* row_index) con
         {widgets_.time_plus, ProfilesControl::TIME_PLUS},
         {widgets_.grinder_minus, ProfilesControl::GRINDER_MINUS},
         {widgets_.grinder_plus, ProfilesControl::GRINDER_PLUS},
+        {page::stepper_value_area(widgets_.weight_value), ProfilesControl::WEIGHT_VALUE},
+        {page::stepper_value_area(widgets_.time_value), ProfilesControl::TIME_VALUE},
+        {page::stepper_value_area(widgets_.grinder_value), ProfilesControl::GRINDER_VALUE},
         {widgets_.delete_button, ProfilesControl::DELETE},
         {keyboard_.cancel_button, ProfilesControl::KEY_CANCEL},
         {keyboard_.ok_button, ProfilesControl::KEY_OK},
@@ -291,6 +301,7 @@ void ProfilesScreen::open_keyboard(const char* name) {
     }
     if (!is_keyboard_open()) {
         create_keyboard();
+        page::drop_double_tap();
     }
     reset_keyboard(name);
 }
@@ -342,6 +353,7 @@ void ProfilesScreen::reset_keyboard(const char* name) {
 void ProfilesScreen::close_keyboard() {
     if (keyboard_.root) {
         lv_obj_delete(keyboard_.root);
+        page::drop_double_tap();
     }
     keyboard_ = Keyboard{};
 }

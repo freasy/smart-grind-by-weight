@@ -16,9 +16,6 @@ using landscape_page::set_static_text_if_changed;
 
 namespace {
 // States that switch a constant style on (no style list change, no redraw when unchanged).
-// The back button leads to the Settings menu, or at the boot entrance to the main screen.
-constexpr const char* kBackToSettingsText = LV_SYMBOL_LEFT " Settings";
-
 constexpr lv_state_t kStepDoneState = LV_STATE_CHECKED;
 constexpr lv_state_t kStepCurrentState = LV_STATE_USER_1;
 
@@ -124,14 +121,13 @@ void ScaleScreen::destroy() {
 
 void ScaleScreen::set_back_to_home(bool home) {
     if (is_created()) {
-        set_static_text_if_changed(lv_obj_get_child(widgets_.back_button, 0),
-                                   home ? LV_SYMBOL_LEFT " Home" : kBackToSettingsText);
+        page::set_back_to_home(widgets_.back_button, home);
     }
 }
 
 void ScaleScreen::create_top_bar(lv_obj_t* parent) {
     lv_obj_t* bar = create_container(parent, page::kTopBar);
-    widgets_.back_button = create_page_button(bar, kBackToSettingsText, page::kBackButton);
+    widgets_.back_button = create_page_button(bar, LV_SYMBOL_LEFT " Settings", page::kBackButton);
     create_label(bar, "Scale", &page::kTitle);
 }
 
@@ -205,6 +201,7 @@ void ScaleScreen::create_known_weight(lv_obj_t* parent) {
     lv_obj_t* stepper = page::create_stepper(parent, "KNOWN WEIGHT", &widgets_.minus_button, &widgets_.known_weight,
                                              &widgets_.plus_button);
     lv_obj_add_style(stepper, &style::kStepperGap, 0);
+    lv_obj_add_style(widgets_.known_weight, &page::kTapValue, 0);
     widgets_.known_weight_stepper = stepper;
 
     widgets_.reading = create_label(parent, "", &style::kReading);
@@ -402,6 +399,7 @@ ScaleControl ScaleScreen::control_of(lv_obj_t* target) const {
         {widgets_.start_button, ScaleControl::START},   {widgets_.cancel_button, ScaleControl::CANCEL},
         {widgets_.action_button, ScaleControl::ACTION}, {widgets_.minus_button, ScaleControl::MINUS},
         {widgets_.plus_button, ScaleControl::PLUS},
+        {page::stepper_value_area(widgets_.known_weight), ScaleControl::KNOWN_WEIGHT},
     };
     for (const auto& entry : controls) {
         if (entry.object == target) {

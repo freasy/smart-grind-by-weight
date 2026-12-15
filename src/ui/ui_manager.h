@@ -176,6 +176,10 @@ public:
     // with the dashboard); the page reads scale_entrance().
     void open_scale_page(ScaleEntrance entrance);
     ScaleEntrance scale_entrance() const { return scale_entrance_; }
+    // The landscape Profiles page (UIState::PROFILES, only with the dashboard). Its
+    // back button leads to where it was opened: the dashboard or the settings page.
+    void open_profiles_page(bool from_dashboard);
+    bool profiles_opened_from_dashboard() const { return profiles_from_dashboard_; }
 
     // The screen background turns dark green while the Motor Test runs, as during a grind.
     void set_motor_test_running(bool running);
@@ -199,6 +203,7 @@ private:
     // showing the flow redraws now, in the frame the overlay closes.
     void on_calibration_flow_changed();
     ScaleEntrance scale_entrance_ = ScaleEntrance::AT_REST;
+    bool profiles_from_dashboard_ = false;
     bool interrupted_grind_check_done_ = false;
     bool load_cell_check_done_ = false;
     
@@ -245,7 +250,7 @@ public:
 #endif
 
     // True while a profile name keyboard is open: the menu's name page
-    // (portrait) or the keyboard of the landscape profiles page. The
+    // (portrait) or the keyboard or number pad of the landscape profiles page. The
     // screensaver stays off then.
     bool profiles_keyboard_open() const;
 

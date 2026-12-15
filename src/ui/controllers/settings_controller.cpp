@@ -213,7 +213,7 @@ void SettingsUIController::start_tool(void (MenuUIController::*menu_entry)()) {
 // Leaving SETTINGS deletes this page before the profiles page is built; its
 // "< Settings" comes back to SETTINGS, which builds this page again.
 void SettingsUIController::open_profiles() {
-    run_after_event([this]() { ui_manager_->switch_to_state(UIState::PROFILES); });
+    run_after_event([this]() { ui_manager_->open_profiles_page(false); });
 }
 
 void SettingsUIController::return_to_dashboard() {

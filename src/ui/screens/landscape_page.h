@@ -74,6 +74,7 @@ extern const lv_style_t kStepperValue;  // caption above the value, between - an
 extern const lv_style_t kStepButton;    // kPageButton role: - and +
 extern const lv_style_t kValueCaption;  // "WEIGHT", "KNOWN WEIGHT": grey, letter-spaced
 extern const lv_style_t kValue;         // large value (Montserrat 56)
+extern const lv_style_t kTapValue;      // on top of a value: thin frame, a tap opens the number pad
 
 // ---- Widgets -----------------------------------------------------------------
 
@@ -97,6 +98,10 @@ lv_obj_t* create_page_button(lv_obj_t* parent, const char* text, const lv_style_
 // Returns the box; - and + pass their input up.
 lv_obj_t* create_stepper(lv_obj_t* parent, const char* caption, lv_obj_t** minus, lv_obj_t** value,
                          lv_obj_t** plus);
+// The touch area of a stepper's value (between - and +): the target of a tap on the number.
+lv_obj_t* stepper_value_area(lv_obj_t* value);
+// A back button's text: "< Home" when the page was opened from the main screen, else "< Settings".
+void set_back_to_home(lv_obj_t* back_button, bool home);
 // lv_label_set_text() copies and redraws even the same text; this skips that.
 void set_label_text_if_changed(lv_obj_t* label, const char* text);
 // For a fixed text that changes (e.g. with a step): not copied, and not redrawn
@@ -112,6 +117,11 @@ void set_static_text_if_changed(lv_obj_t* label, const char* text);
 // user data. Drawing, layout and every other code stop there.
 bool is_input_event(lv_event_code_t code);
 void forward_input(lv_event_t* e, lv_event_cb_t on_input);
+// Call it when something that covers the page opens or closes (number pad, name
+// keyboard): for a moment, forward_input() then drops a tap in the same place, so that the
+// second half of a double tap does not hit what appears under the finger. RELEASED and
+// PRESS_LOST still pass.
+void drop_double_tap();
 template <typename Page>
 Page* page_of(lv_event_t* e) {
     return static_cast<Page*>(lv_obj_get_user_data(lv_event_get_current_target_obj(e)));

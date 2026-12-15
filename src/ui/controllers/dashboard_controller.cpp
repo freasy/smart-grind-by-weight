@@ -517,8 +517,8 @@ void DashboardUIController::on_profile_clicked(lv_event_t* e) {
 
 void DashboardUIController::on_target_long_pressed(lv_event_t* e) {
     auto* controller = static_cast<DashboardUIController*>(lv_event_get_user_data(e));
-    if (controller && controller->ui_manager_->ready_controller_) {
-        controller->ui_manager_->ready_controller_->handle_profile_long_press();
+    if (controller && controller->ui_manager_->state_machine->is_state(UIState::READY)) {
+        controller->ui_manager_->open_profiles_page(true);  // all values of the active profile
     }
 }
 

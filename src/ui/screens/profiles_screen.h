@@ -8,7 +8,7 @@
 // What a touch on the Profiles page hit (ProfilesScreen::control_of).
 enum class ProfilesControl {
     NONE,          // no control, or one that is greyed out ("+ Add" at the limit, Weight without a load cell)
-    BACK,          // "< Settings"
+    BACK,          // "< Settings" or "< Home"
     ADD,           // "+ Add"
     ROW,           // a profile row; control_of() reports its index
     RENAME,
@@ -18,6 +18,9 @@ enum class ProfilesControl {
     TIME_PLUS,
     GRINDER_MINUS,
     GRINDER_PLUS,
+    WEIGHT_VALUE,  // the number between - and +: opens the number pad
+    TIME_VALUE,
+    GRINDER_VALUE,
     DELETE,
     KEY_CANCEL,    // keyboard top bar: "< Cancel"
     KEY_OK,        // keyboard top bar: OK
@@ -63,6 +66,10 @@ public:
     // Deletes the page and the keyboard. Safe before create() and when called twice.
     void destroy();
     bool is_created() const { return widgets_.root != nullptr; }
+    // Where the number pad opens.
+    lv_obj_t* root() const { return widgets_.root; }
+    // "< Home" instead of "< Settings": opened from the dashboard.
+    void set_back_to_home(bool home);
 
     // The control `target` belongs to. For ROW, `row_index` (may be null) gets
     // the row's profile index; it is -1 for every other control.

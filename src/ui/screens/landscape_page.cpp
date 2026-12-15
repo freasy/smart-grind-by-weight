@@ -19,11 +19,23 @@ constexpr int32_t kCaptionLineHeightPx = 18;
 constexpr int32_t kValueLineHeightPx = 61;
 constexpr int32_t kCaptionLetterSpacePx = 1;
 static_assert(kStepButtonSizePx <= kStepperHeightPx, "the - and + buttons fit their box");
-static_assert(kCaptionLineHeightPx + kStepperValueGapPx + kValueLineHeightPx <= kStepperHeightPx,
+static_assert(kCaptionLineHeightPx + kStepperValueGapPx + kValueLineHeightPx + 2 * kButtonBorderPx <= kStepperHeightPx,
               "the value fits its box");
 
 constexpr uint32_t kButtonColor = 0x262626;
 constexpr uint32_t kButtonBorderColor = 0x444444;
+constexpr uint32_t kTapValueBorderColor = 0x555555;
+constexpr int32_t kTapValuePadHorPx = 18;
+
+// After a pad or keyboard opened or closed, a second quick tap would hit what now lies
+// under the finger (its OK covers "+ Add").
+constexpr uint32_t kDoubleTapMs = 400;
+constexpr int32_t kDoubleTapPx = 40;
+uint32_t overlay_changed_ms = 0;
+bool overlay_changed = false;  // less than kDoubleTapMs ago
+lv_point_t overlay_tap{0, 0};  // the tap that changed it
+bool overlay_tap_known = false;
+bool drop_press = false;  // the current press is the second half of a double tap
 
 // The input codes forward_input() passes on.
 constexpr lv_event_code_t kInputEvents[] = {LV_EVENT_CLICKED,  LV_EVENT_SHORT_CLICKED, LV_EVENT_LONG_PRESSED,
@@ -90,6 +102,9 @@ LANDSCAPE_STYLE(kValueCaption, LV_STYLE_CONST_TEXT_COLOR(rgb(THEME_COLOR_SECONDA
 // The large-value font of the other screens (EDIT, dashboard, calibration):
 // already in flash, where Montserrat 48 would add ~100 KB for this label alone.
 LANDSCAPE_STYLE(kValue, LV_STYLE_CONST_TEXT_FONT(UI_FONT(56)));
+LANDSCAPE_STYLE(kTapValue, LANDSCAPE_BORDER(LV_BORDER_SIDE_FULL, kButtonBorderPx, kTapValueBorderColor),
+                LV_STYLE_CONST_RADIUS(UI_PX(kButtonRadiusPx)), LV_STYLE_CONST_PAD_LEFT(UI_PX(kTapValuePadHorPx)),
+                LV_STYLE_CONST_PAD_RIGHT(UI_PX(kTapValuePadHorPx)));
 
 // ---- Widgets -----------------------------------------------------------------
 
@@ -146,6 +161,14 @@ lv_obj_t* create_stepper(lv_obj_t* parent, const char* caption, lv_obj_t** minus
     return box;
 }
 
+lv_obj_t* stepper_value_area(lv_obj_t* value) {
+    return value ? lv_obj_get_parent(value) : nullptr;
+}
+
+void set_back_to_home(lv_obj_t* back_button, bool home) {
+    set_static_text_if_changed(lv_obj_get_child(back_button, 0), home ? LV_SYMBOL_LEFT " Home" : LV_SYMBOL_LEFT " Settings");
+}
+
 void set_label_text_if_changed(lv_obj_t* label, const char* text) {
     if (!label) {
         return;
@@ -174,10 +197,46 @@ bool is_input_event(lv_event_code_t code) {
     return false;
 }
 
-void forward_input(lv_event_t* e, lv_event_cb_t on_input) {
-    if (on_input && is_input_event(lv_event_get_code(e))) {
-        on_input(e);  // its user data is the root registration's
+void drop_double_tap() {
+    overlay_changed = true;
+    overlay_changed_ms = lv_tick_get();
+    lv_indev_t* indev = lv_indev_active();
+    overlay_tap_known = indev != nullptr;  // the name keyboard closes on the next cycle: no place to compare
+    if (indev) {
+        lv_indev_get_point(indev, &overlay_tap);
     }
+}
+
+// The touch now is the second half of a double tap: soon after the first and in the same place.
+static bool is_second_tap() {
+    if (!overlay_changed || lv_tick_elaps(overlay_changed_ms) >= kDoubleTapMs) {
+        overlay_changed = false;
+        return false;
+    }
+    lv_indev_t* indev = lv_indev_active();
+    if (!overlay_tap_known || !indev) {
+        return true;
+    }
+    lv_point_t now;
+    lv_indev_get_point(indev, &now);
+    return LV_ABS(now.x - overlay_tap.x) <= kDoubleTapPx && LV_ABS(now.y - overlay_tap.y) <= kDoubleTapPx;
+}
+
+void forward_input(lv_event_t* e, lv_event_cb_t on_input) {
+    const lv_event_code_t code = lv_event_get_code(e);
+    if (code == LV_EVENT_PRESSED) {
+        drop_press = is_second_tap();
+    }
+    if (!on_input || !is_input_event(code)) {
+        return;
+    }
+    // A key types on the press, and its VALUE_CHANGED arrives here before that PRESSED.
+    const bool drop = code == LV_EVENT_VALUE_CHANGED ? is_second_tap() : drop_press;
+    const bool ends_hold = code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST;
+    if (drop && !ends_hold) {
+        return;
+    }
+    on_input(e);  // its user data is the root registration's
 }
 
 }  // namespace landscape_page

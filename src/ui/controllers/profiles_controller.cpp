@@ -44,6 +44,7 @@ void ProfilesUIController::open_page() {
     returning_from_delete_ = false;
 
     screen_.create(on_page_event, this, time_only_);
+    screen_.set_back_to_home(ui_manager_->profiles_opened_from_dashboard());
     show_profiles();
     log_internal_heap("profiles page opened");
 }
@@ -62,6 +63,7 @@ void ProfilesUIController::close_page() {
         deferred_action_ = DeferredAction::NONE;
     }
     close_keyboard();
+    number_pad_.close();
     screen_.destroy();
     log_internal_heap("profiles page closed");
 }
@@ -119,6 +121,12 @@ void ProfilesUIController::handle_event(lv_event_t* e) {
     if (deferred_action_ != DeferredAction::NONE) {
         return;  // leaving or closing the keyboard on the next cycle
     }
+    if (number_pad_.is_open()) {
+        if (number_pad_.handle_event(e) == NumberPad::Result::OK) {
+            apply_typed_number();
+        }
+        return;
+    }
 
     int row = -1;
     const ProfilesControl control = screen_.control_of(lv_event_get_target_obj(e), &row);
@@ -164,6 +172,15 @@ void ProfilesUIController::handle_click(ProfilesControl control, int row) {
         case ProfilesControl::RENAME:
             flush_pending_save();
             open_keyboard();
+            break;
+        case ProfilesControl::WEIGHT_VALUE:
+            open_number_pad(Value::WEIGHT);
+            break;
+        case ProfilesControl::TIME_VALUE:
+            open_number_pad(Value::TIME);
+            break;
+        case ProfilesControl::GRINDER_VALUE:
+            open_number_pad(Value::GRINDER);
             break;
         case ProfilesControl::DELETE:
             flush_pending_save();
@@ -230,12 +247,15 @@ void ProfilesUIController::change_value(Value value, int steps) {
 // `steps` fine steps of the EDIT screen, clamped to the target limits. The
 // value changes at once; NVS is written by the autosave.
 void ProfilesUIController::change_target(GrindMode mode, int steps) {
-    ProfileController& profiles = this->profiles();
+    const ProfileController& profiles = this->profiles();
     const float current = get_profile_target(profiles, mode, editing_index_);
-    const float target =
-        clamp_profile_target(profiles, mode, current + steps * get_grind_mode_traits(mode).fine_increment);
-    if (target == current) {
-        return;  // at a limit
+    set_target(mode, clamp_profile_target(profiles, mode, current + steps * get_grind_mode_traits(mode).fine_increment));
+}
+
+void ProfilesUIController::set_target(GrindMode mode, float target) {
+    ProfileController& profiles = this->profiles();
+    if (target == get_profile_target(profiles, mode, editing_index_)) {
+        return;  // at a limit, or the same number typed
     }
     set_profile_target(profiles, mode, editing_index_, target, false);
     screen_.update_targets(editing_index_, profiles.get_profile_weight(editing_index_),
@@ -247,8 +267,7 @@ void ProfilesUIController::change_target(GrindMode mode, int steps) {
 // One click per step, down to "not set". The first + on a profile without a
 // setting starts at USER_GRINDER_SETTING_START instead of counting up from 1.
 void ProfilesUIController::change_grinder_setting(int steps) {
-    ProfileController& profiles = this->profiles();
-    const int current = profiles.get_grinder_setting(editing_index_);
+    const int current = profiles().get_grinder_setting(editing_index_);
     int setting = current + steps;
     if (current == 0 && steps > 0) {
         setting = USER_GRINDER_SETTING_START;
@@ -258,13 +277,60 @@ void ProfilesUIController::change_grinder_setting(int steps) {
     } else if (setting > USER_GRINDER_SETTING_MAX) {
         setting = USER_GRINDER_SETTING_MAX;
     }
-    if (setting == current) {
-        return;  // at a limit
+    set_grinder_setting(setting);
+}
+
+void ProfilesUIController::set_grinder_setting(int setting) {
+    ProfileController& profiles = this->profiles();
+    if (setting == profiles.get_grinder_setting(editing_index_)) {
+        return;  // at a limit, or the same number typed
     }
     profiles.set_grinder_setting(editing_index_, static_cast<uint8_t>(setting), false);
     screen_.show_grinder_setting(static_cast<uint8_t>(setting));
     schedule_save();
 }
+
+// ---- Number pad ---------------------------------------------------------------
+
+void ProfilesUIController::open_number_pad(Value value) {
+    const ProfileController& profiles = this->profiles();
+    const char* title = "Weight";
+    const char* format = "%g to %g g";
+    NumberEntry::Limits limits{USER_MIN_TARGET_WEIGHT_G, USER_MAX_TARGET_WEIGHT_G, true};
+    float current = profiles.get_profile_weight(editing_index_);
+    if (value == Value::TIME) {
+        title = "Time";
+        format = "%g to %g s";
+        limits = {USER_MIN_TARGET_TIME_S, USER_MAX_TARGET_TIME_S, true};
+        current = profiles.get_profile_time(editing_index_);
+    } else if (value == Value::GRINDER) {
+        title = "Grinder";
+        format = "%g to %g clicks, 0 = not set";
+        limits = {0.0f, USER_GRINDER_SETTING_MAX, false};
+        current = profiles.get_grinder_setting(editing_index_);
+    }
+    char limits_text[48];
+    std::snprintf(limits_text, sizeof(limits_text), format, value == Value::GRINDER ? 1.0f : limits.min, limits.max);
+
+    typed_value_ = value;
+    number_pad_.open(screen_.root(), title, profiles.get_profile_name(editing_index_), limits_text, current, limits);
+}
+
+void ProfilesUIController::apply_typed_number() {
+    switch (typed_value_) {
+        case Value::WEIGHT:
+            set_target(GrindMode::WEIGHT, number_pad_.value());
+            break;
+        case Value::TIME:
+            set_target(GrindMode::TIME, number_pad_.value());
+            break;
+        case Value::GRINDER:
+            set_grinder_setting(static_cast<int>(number_pad_.value()));
+            break;
+    }
+}
+
+// ---- Hold of - / + ------------------------------------------------------------
 
 void ProfilesUIController::start_jog(Value value, int direction) {
     JogAdjustController* jog = ui_manager_->jog_adjust_controller_.get();
@@ -451,7 +517,7 @@ void ProfilesUIController::run_deferred_action(void* user_data) {
     UIManager* ui = controller->ui_manager_;
     switch (action) {
         case DeferredAction::BACK:
-            ui->switch_to_state(ui->settings_home_state());
+            ui->switch_to_state(ui->profiles_opened_from_dashboard() ? UIState::READY : ui->settings_home_state());
             break;
         case DeferredAction::CONFIRM_DELETE:
             controller->request_delete();
